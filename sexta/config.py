@@ -67,9 +67,9 @@ class FXCfg(_M):
 
 
 class TTSCfg(_M):
-    provider: str = "winrt"
-    fallback: list[str] = Field(default_factory=lambda: ["sapi", "null"])
-    voice: str = ""
+    provider: str = "kokoro"
+    fallback: list[str] = Field(default_factory=lambda: ["winrt", "sapi", "null"])
+    voice: str = "pf_dora"
     rate: float = 1.0
     volume: float = 0.9
     speak: bool = True             # False: responde só com texto (ajustável no painel Sistema)

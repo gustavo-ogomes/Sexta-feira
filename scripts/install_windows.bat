@@ -6,7 +6,7 @@ if not exist .venv (python -m venv .venv)
 call .venv\Scripts\activate.bat
 python -m pip install --upgrade pip
 pip install -r requirements.txt || (echo Falha ao instalar dependencias. && pause && exit /b 1)
-python scripts\download_models.py vosk
+python scripts\download_models.py vosk kokoro
 echo.
 python scripts\doctor.py
 echo.

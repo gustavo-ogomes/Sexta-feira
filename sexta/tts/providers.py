@@ -205,7 +205,9 @@ class KokoroTTS(TTSProvider):
     name = "kokoro"
 
     def __init__(self, model_dir: Path, voice: str = "pf_dora", speed: float = 1.0) -> None:
-        self.model = model_dir / "kokoro-v1.0.onnx"
+        # Prefere o modelo completo se existir; senão o int8 (88 MB, mais leve e rápido na CPU).
+        full, int8 = model_dir / "kokoro-v1.0.onnx", model_dir / "kokoro-v1.0.int8.onnx"
+        self.model = full if full.is_file() or not int8.is_file() else int8
         self.voices = model_dir / "voices-v1.0.bin"
         self.voice = voice or "pf_dora"
         self.speed = speed
@@ -223,7 +225,9 @@ class KokoroTTS(TTSProvider):
 
         if self._k is None:
             self._k = Kokoro(str(self.model), str(self.voices))
-        samples, sr = self._k.create(text, voice=self.voice, speed=self.speed, lang="pt-br")
+        from .normalize import normalize_pt
+
+        samples, sr = self._k.create(normalize_pt(text), voice=self.voice, speed=self.speed, lang="pt-br")
         return np.asarray(samples, dtype=np.float32), int(sr)
 
 

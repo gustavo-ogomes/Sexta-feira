@@ -39,9 +39,9 @@ compute_type = "int8"
 model_dir = "data/models/whisper"
 
 [tts]
-provider = "winrt"              # winrt | sapi | piper | kokoro | elevenlabs | null
-fallback = ["sapi", "null"]     # usados se o principal não estiver disponível ou falhar
-voice = ""                      # sapi: parte do nome (ex.: "Maria"); piper: caminho .onnx; kokoro: pf_dora
+provider = "kokoro"             # kokoro | winrt | sapi | piper | elevenlabs | null
+fallback = ["winrt", "sapi", "null"]  # usados se o principal não estiver disponível ou falhar
+voice = "pf_dora"               # kokoro: pf_dora (fem.), pm_alex, pm_santa · winrt/sapi: parte do nome · piper: .onnx
 rate = 1.0
 volume = 0.9
 speak = true                    # false: responde só com texto (também no painel Sistema)

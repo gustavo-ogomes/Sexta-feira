@@ -173,3 +173,13 @@ async def test_speaker_streams_sentences_and_stops(settings, bus):
     await _a.sleep(0.1)
     sp.stop()
     assert await task is False and len(starts) == 1
+
+
+def test_normalize_pt():
+    from sexta.tts.normalize import normalize_pt, number_words
+    assert number_words(1250) == "mil duzentos e cinquenta"
+    assert number_words(2_000_000) == "dois milhões"
+    assert normalize_pt("Custa R$ 10,50") == "Custa dez reais e cinquenta centavos"
+    assert normalize_pt("São 15:30.") == "São quinze e trinta."
+    assert normalize_pt("Faz 25°C") == "Faz 25 graus Celsius"
+    assert normalize_pt("O Sr. Silva tem 16 GB de RAM") == "O senhor Silva tem 16 gigabytes de ram"

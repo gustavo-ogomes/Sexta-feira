@@ -66,12 +66,13 @@ def piper() -> None:
 
 
 def kokoro() -> None:
-    for f in ("kokoro-v1.0.onnx", "voices-v1.0.bin"):
+    full = "--full" in sys.argv   # padrão: int8 (88 MB, rápido na CPU); --full: fp32 (310 MB)
+    for f in ("kokoro-v1.0.onnx" if full else "kokoro-v1.0.int8.onnx", "voices-v1.0.bin"):
         fetch(KOKORO + f, MODELS / "kokoro" / f)
     print("✓ Kokoro pronto — defina [tts] provider = \"kokoro\" e voice = \"pf_dora\" (ou pm_alex)")
 
 
 if __name__ == "__main__":
-    targets = sys.argv[1:] or ["vosk"]
+    targets = [a for a in sys.argv[1:] if not a.startswith("--")] or ["vosk", "kokoro"]
     for t in targets:
         {"vosk": vosk, "whisper": whisper, "piper": piper, "kokoro": kokoro}[t]()
