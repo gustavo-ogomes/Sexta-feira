@@ -4,6 +4,8 @@ from __future__ import annotations
 import asyncio
 import datetime
 import logging
+import os
+import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -15,8 +17,8 @@ from .brain.agent import Agent
 from .brain.providers.base import LLMProvider
 from .brain.providers.offline import OfflineProvider
 from .brain.providers.ollama import OllamaProvider
-from .brain.providers.openai_compat import OpenAICompatProvider
-from .config import Settings, overrides_path, save_overrides
+from .brain.providers.openai_compat import CloudProvider, OpenAICompatProvider
+from .config import Settings, overrides_path, save_overrides, secret
 from .core.events import EventBus
 from .core.logging_setup import setup_logging
 from .core.orchestrator import Orchestrator
@@ -61,11 +63,42 @@ class Options:
 def build_providers(settings: Settings) -> list[LLMProvider]:
     table = {"ollama": lambda: OllamaProvider(settings.llm.ollama, settings.llm.timeout_seconds),
              "openai_compat": lambda: OpenAICompatProvider(settings.llm.openai_compat, settings.llm.timeout_seconds),
+             "gemini": lambda: CloudProvider("gemini", settings.llm.gemini, settings.llm.timeout_seconds),
+             "groq": lambda: CloudProvider("groq", settings.llm.groq, settings.llm.timeout_seconds),
              "offline": OfflineProvider}
     out = [table[n]() for n in settings.llm.chain if n in table]
     if not any(p.name == "offline" for p in out):
         out.append(OfflineProvider())
     return out
+
+
+API_KEYS = ("GEMINI_API_KEY", "GROQ_API_KEY")       # únicas chaves que a interface pode gravar
+_KEY_RE = re.compile(r"^[A-Za-z0-9_\-.]{8,200}$")
+
+
+def write_env_key(env_path: Path, name: str, value: str) -> None:
+    """Grava/remove UMA linha NOME=valor no .env local (fora do Git). Não toca nas outras linhas."""
+    if name not in API_KEYS:
+        raise ValueError("chave não permitida")
+    value = value.strip()
+    if value and not _KEY_RE.match(value):
+        raise ValueError("formato de chave inválido")
+    lines = env_path.read_text(encoding="utf-8").splitlines() if env_path.exists() else []
+    out, done = [], False
+    for ln in lines:
+        if ln.split("=", 1)[0].strip() == name:
+            if value and not done:
+                out.append(f"{name}={value}")
+            done = True
+        else:
+            out.append(ln)
+    if value and not done:
+        out.append(f"{name}={value}")
+    env_path.write_text("\n".join(out) + "\n", encoding="utf-8")
+    if value:
+        os.environ[name] = value
+    else:
+        os.environ.pop(name, None)
 
 
 class SextaApp:
@@ -149,6 +182,8 @@ class SextaApp:
     async def _warm_brain(self) -> None:
         """Escolhe o cérebro e, se for o Ollama, já carrega o modelo (sobe o servidor se estiver parado)."""
         await self.agent.pick_provider()
+        if not isinstance(self.agent.active, (OllamaProvider, type(None))) and self.agent.active.name != "offline":
+            return                                      # cérebro na nuvem ativo: não carrega o Ollama à toa
         for p in self.agent.providers:
             if isinstance(p, OllamaProvider):
                 await p.warmup()
@@ -403,6 +438,16 @@ class SextaApp:
             if data.get("persist"):
                 self._persist_ui()
             await self.server.send(ws, "status", await self.status())
+        elif topic == "ui.apikey":
+            name = str(data.get("name", ""))
+            try:
+                await asyncio.to_thread(write_env_key, self.settings.root / ".env", name, str(data.get("value", "")))
+                await self.agent.pick_provider()
+                text = f"Chave salva. Cérebro ativo: {self.agent.active.label if self.agent.active else '—'}."
+                await self.bus.publish("assistant.message", {"kind": "info", "text": text})
+            except (ValueError, OSError) as e:
+                await self.bus.publish("assistant.message", {"kind": "error", "text": f"Chave não salva: {e}."})
+            await self.server.send(ws, "status", await self.status())
         elif topic == "ui.voice":
             await self.set_voice(data.get("voice"), data.get("preset"), bool(data.get("persist", True)))
             await self.server.send(ws, "status", await self.status())
@@ -482,6 +527,7 @@ class SextaApp:
                     "chain": [t.name for t in self.speaker.chain]},
             "settings": {"barge_in": self.settings.activation.barge_in, "speech": not self.speaker.muted},
             "voice_opts": self.voice_options(),
+            "keys": {k: bool(secret(k)) for k in API_KEYS},
             "spotify": {"configured": sp.configured, "authorized": sp.authorized},
             "news": {"items": len(news.last_result), "last_fetch": news.last_fetch},
             "reminders": len(self.services["reminders"].all()),

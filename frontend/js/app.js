@@ -310,6 +310,12 @@ $("#set-voice").onchange = (e) => link.send("ui.voice", { voice: e.target.value 
 $("#set-preset").onchange = (e) => link.send("ui.voice", { preset: e.target.value });
 $("#voice-test").onclick = () => link.send("ui.voice.test");
 $("#set-autostart").onchange = (e) => link.send("ui.autostart", { enabled: e.target.checked });
+document.querySelectorAll(".keybtn").forEach((b) => b.onclick = () => {
+  const inp = document.getElementById(b.dataset.in);
+  if (!inp.value.trim()) return;
+  link.send("ui.apikey", { name: b.dataset.key, value: inp.value.trim() });
+  inp.value = "";
+});
 function renderVoiceOpts(v) {
   if (!v) return;
   const fill = (sel, list, cur) => {
@@ -322,6 +328,9 @@ function renderVoiceOpts(v) {
 link.on("status", (d) => {
   $("#set-speech").checked = d.settings.speech; $("#set-barge").checked = d.settings.barge_in;
   renderVoiceOpts(d.voice_opts);
+  const k = d.keys || {};
+  $("#key-gemini-st").textContent = k.GEMINI_API_KEY ? "✓ configurada" : "não configurada";
+  $("#key-groq-st").textContent = k.GROQ_API_KEY ? "✓ configurada" : "—";
   const dot = (ok) => `<i class="dot ${ok ? "ok" : "off"}"></i>`;
   const row = (k, v, ok) => `<div class="srow">${ok === undefined ? "" : dot(ok)}<b>${esc(k)}</b><span>${esc(v)}</span></div>`;
   const v = d.voice;

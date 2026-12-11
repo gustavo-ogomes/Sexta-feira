@@ -59,6 +59,9 @@ Voz neural online gratuita (Edge: Francisca/Antônio) com timbre "IA acolhedora"
 
 **Sessão 05 (cont.):** fala sem atrasos — trechos sintetizados em paralelo (até 4 requisições), silêncio do motor cortado, pausas menores, cache de frases curtas e pré-carregamento das saudações; só vozes pt-BR puras (as "Multilingual" liam trechos com fonética de espanhol): padrão Francisca, ritmo 1,06; logo próprio (barra de tarefas com ID de aplicativo próprio, bandeja, atalhos e aba); `ATUALIZAR.bat` (atualização rápida sem perguntas, preserva memória, configurações, atalhos e modelo); 130 testes.
 
+## Cérebro na nuvem (sessão 05, cont.)
+- Cadeia: Gemini (grátis) → Groq (grátis, reserva) → Ollama → API compatível → offline. Chave em ⚙ Sistema ou no `.env`.
+
 ## Próximas tarefas
 1. **Próxima tarefa exata:** no Windows, duplo clique em `INSTALAR.bat` → dizer "Sexta-feira, hora de trabalhar" →
    ouvir a voz nova (Sistema → Voz/Timbre → testar) → `python scripts\doctor.py` na pasta instalada → corrigir

@@ -339,7 +339,7 @@ def main(argv: list[str] | None = None) -> int:
     title(3, total, "Modelos de voz (ativação e reconhecimento de fala)")
     run([str(py), str(target / "scripts" / "download_models.py"), "vosk", "whisper"], cwd=str(target))
 
-    title(4, total, "Cérebro de IA local (Ollama)")
+    title(4, total, "Cérebro de IA (Gemini grátis na nuvem; Ollama local opcional)")
     model = setup_ollama(target, not a.no_ollama and not (a.update and ollama_exe() is None))
     user_toml = target / "config" / "user.toml"
     if model:
@@ -352,6 +352,19 @@ def main(argv: list[str] | None = None) -> int:
         city = ask_text("Sua cidade, para a previsão do tempo (Enter para pular):")
         if city:
             toml_set_if_missing(user_toml, "assistant", "city", city[:60])
+
+    env = target / ".env"
+    env_txt = env.read_text(encoding="utf-8") if env.exists() else ""
+    if not a.update and not any(ln.split("=", 1)[0].strip() == "GEMINI_API_KEY" and ln.split("=", 1)[1].strip()
+                                for ln in env_txt.splitlines() if "=" in ln):
+        print("\n  Cérebro na nuvem GRÁTIS (recomendado): crie a chave em https://aistudio.google.com/apikey")
+        key = ask_text("Cole a chave do Gemini (Enter para pular; dá para colar depois em ⚙ Sistema):")
+        if key and all(c.isalnum() or c in "_-." for c in key) and 8 <= len(key) <= 200:
+            lines = [ln for ln in env_txt.splitlines() if ln.split("=", 1)[0].strip() != "GEMINI_API_KEY"]
+            env.write_text("\n".join(lines + [f"GEMINI_API_KEY={key}"]) + "\n", encoding="utf-8")
+            print("  Chave gravada em .env (só neste PC).")
+        elif key:
+            print("  Formato de chave inválido — pulei. Cole depois em ⚙ Sistema.")
 
     title(5, total, "Atalhos (Menu Iniciar, iniciar com o Windows)")
     args = [str(py), "-m", "sexta.shell.autostart", "install"]

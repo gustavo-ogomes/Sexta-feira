@@ -9,7 +9,7 @@ import json
 
 import aiohttp
 
-from ...config import OpenAICompatCfg, secret
+from ...config import CloudLLMCfg, OpenAICompatCfg, secret
 from .base import DeltaCallback, LLMProvider, LLMResponse, Message, ProviderError, ToolCall, clean_text, parse_args
 
 
@@ -39,24 +39,30 @@ class OpenAICompatProvider(LLMProvider):
         local = "127.0.0.1" in self.cfg.base_url or "localhost" in self.cfg.base_url
         return bool(self.cfg.base_url and self.cfg.model and (local or secret("OPENAI_COMPAT_API_KEY")))
 
+    key_env = "OPENAI_COMPAT_API_KEY"
+
     async def chat(self, messages: list[Message], tools: list[dict], *, temperature: float = 0.4,
                    on_delta: DeltaCallback = None) -> LLMResponse:
+        return await self._chat(self.cfg.base_url, self.cfg.model, messages, tools, temperature, on_delta)
+
+    async def _chat(self, base_url: str, model: str, messages: list[Message], tools: list[dict],
+                    temperature: float, on_delta: DeltaCallback) -> LLMResponse:
         headers = {"Content-Type": "application/json"}
-        key = secret("OPENAI_COMPAT_API_KEY")
+        key = secret(self.key_env)
         if key:
             headers["Authorization"] = f"Bearer {key}"
-        body: dict = {"model": self.cfg.model, "messages": _to_openai(messages), "temperature": temperature}
+        body: dict = {"model": model, "messages": _to_openai(messages), "temperature": temperature}
         if tools:
             body["tools"] = tools
             body["tool_choice"] = "auto"
         try:
             async with aiohttp.ClientSession() as s:
-                async with s.post(self.cfg.base_url.rstrip("/") + "/chat/completions", json=body, headers=headers,
+                async with s.post(base_url.rstrip("/") + "/chat/completions", json=body, headers=headers,
                                   timeout=aiohttp.ClientTimeout(total=self.timeout)) as r:
                     if r.status == 429:
-                        raise ProviderError("Limite de requisições da API atingido (camada gratuita?).")
+                        raise ProviderError("Limite de requisições da API atingido (camada gratuita?).", status=429)
                     if r.status != 200:
-                        raise ProviderError(f"API respondeu {r.status}: {(await r.text())[:200]}")
+                        raise ProviderError(f"API respondeu {r.status}: {(await r.text())[:200]}", status=r.status)
                     data = await r.json()
         except (aiohttp.ClientError, TimeoutError) as e:
             raise ProviderError(f"Falha de comunicação com a API: {e}") from e
@@ -67,3 +73,46 @@ class OpenAICompatProvider(LLMProvider):
         if text and on_delta:
             await on_delta(text)
         return LLMResponse(text, calls, self.name)
+
+
+CLOUD_PRESETS = {
+    "gemini": ("Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "GEMINI_API_KEY"),
+    "groq": ("Groq", "https://api.groq.com/openai/v1", "GROQ_API_KEY"),
+}
+
+
+class CloudProvider(OpenAICompatProvider):
+    """Cérebro na nuvem gratuito (Gemini/Groq). Se um modelo não existir ou estourar a cota, tenta o próximo."""
+
+    def __init__(self, name: str, cfg: CloudLLMCfg, timeout: float = 90) -> None:
+        label, default_url, key_env = CLOUD_PRESETS[name]
+        self.name, self.key_env, self.timeout = name, key_env, timeout
+        self.base_url = cfg.base_url or default_url
+        self.models = [m for m in cfg.models if m] or ["default"]
+        self.cfg = cfg
+        self._idx = 0
+        self.label = f"{label} · {self.models[0]}"
+
+    async def available(self) -> bool:
+        return bool(secret(self.key_env))
+
+    async def chat(self, messages: list[Message], tools: list[dict], *, temperature: float = 0.4,
+                   on_delta: DeltaCallback = None) -> LLMResponse:
+        last: ProviderError | None = None
+        n = len(self.models)
+        for k in range(n):
+            i = (self._idx + k) % n
+            try:
+                resp = await self._chat(self.base_url, self.models[i], messages, tools, temperature, on_delta)
+            except ProviderError as e:
+                last = e
+                if getattr(e, "status", None) in (400, 401, 403) and "model" not in str(e).lower():
+                    raise                                   # chave inválida/pedido ruim: outro modelo não resolve
+                if getattr(e, "status", None) is None:
+                    raise                                   # sem rede: passa ao próximo provedor
+                continue
+            if i != self._idx:
+                self._idx = i
+                self.label = f"{CLOUD_PRESETS[self.name][0]} · {self.models[i]}"
+            return resp
+        raise last or ProviderError("Nenhum modelo disponível.")

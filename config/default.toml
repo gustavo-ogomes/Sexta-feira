@@ -40,7 +40,7 @@ model_dir = "data/models/whisper"
 
 [tts]
 provider = "edge"               # edge (neural online, grátis) | gemini | kokoro | winrt | sapi | piper | elevenlabs | null
-fallback = ["gemini", "winrt", "kokoro", "sapi", "null"]  # usados se o principal não estiver disponível ou falhar
+fallback = ["winrt", "kokoro", "sapi", "null"]  # usados se o principal não estiver disponível ou falhar
 voice = "pt-BR-FranciscaNeural"  # edge: pt-BR-FranciscaNeural (fem.) · pt-BR-AntonioNeural (masc.) — só vozes pt-BR puras
 rate = 1.06                     # ritmo da fala (1.0 = normal)
 pitch_hz = -4                   # edge: ajuste de tom (Hz); levemente grave = timbre de assistente
@@ -56,11 +56,17 @@ enabled = true
 preset = "ia_acolhedora"        # ia_acolhedora (calorosa, brilho digital sutil) | holograma | natural | personalizado
 
 [llm]
-chain = ["ollama", "openai_compat", "offline"]
+chain = ["gemini", "groq", "ollama", "openai_compat", "offline"]   # o 1º disponível responde; se falhar, o próximo
 temperature = 0.4
 max_steps = 6
 timeout_seconds = 90
 early_speech = true             # fala a 1ª frase enquanto o restante da resposta ainda é gerado
+
+[llm.gemini]                    # GRÁTIS: crie a chave em https://aistudio.google.com/apikey (GEMINI_API_KEY)
+models = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"]
+
+[llm.groq]                      # reserva grátis: https://console.groq.com/keys (GROQ_API_KEY)
+models = ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "openai/gpt-oss-20b"]
 
 [llm.ollama]
 base_url = "http://127.0.0.1:11434"

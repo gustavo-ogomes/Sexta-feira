@@ -27,8 +27,8 @@ narrados pela voz) e gerar capturas dele, rode `python scripts/news_live_test.py
 - **Voz natural e local** — Kokoro-82M (voz `pf_dora`) gera a fala a partir do texto que a IA produz, sem frases
   gravadas; normalizador pt-BR (números, horas, R$, siglas), fala trecho a trecho com a 1ª oração em ~1 s,
   interrupção imediata ("pare", Esc, ■). Reservas automáticas: vozes do Windows (WinRT/SAPI).
-- **IA intercambiável** — Ollama local (padrão `qwen3:8b`) → qualquer API compatível com OpenAI → modo offline por
-  regras. Ferramentas com argumentos validados; a IA nunca tem acesso a terminal.
+- **IA intercambiável** — **Gemini na nuvem (grátis, chave em https://aistudio.google.com/apikey — cole em ⚙ Sistema)**
+  → Groq (reserva grátis) → Ollama local → qualquer API compatível com OpenAI → modo offline por regras. Ferramentas com argumentos validados; a IA nunca tem acesso a terminal.
 - **Cérebro em Obsidian** — cofre próprio `data/cerebro` + seu cofre (somente leitura). À noite, com o PC ocioso,
   ela pesquisa, sintetiza e grava **habilidades** validadas; de manhã conta o que aprendeu e mostra o mapa neural.
 - **Notícias narradas** — RSS de fontes confiáveis, deduplicação, data de publicação × data do fato; no modo

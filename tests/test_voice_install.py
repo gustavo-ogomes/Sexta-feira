@@ -351,3 +351,82 @@ def test_logo_icon_sizes(tmp_path):
     assert {(16, 16), (32, 32), (256, 256)} <= set(sizes)
     big = make_icon(256)
     assert big.getpixel((128, 128))[3] == 255 and big.getpixel((2, 2))[3] == 0     # disco opaco, cantos transparentes
+
+
+# ----------------------------------------------------------------------------------------------- cérebro na nuvem
+async def test_cloud_provider_falls_back_to_next_model(monkeypatch):
+    from sexta.brain.providers.openai_compat import CloudProvider
+    from sexta.config import CloudLLMCfg
+
+    seen = []
+
+    async def chat(request):
+        body = await request.json()
+        seen.append((body["model"], request.headers.get("Authorization")))
+        if body["model"] == "inexistente":
+            return web.json_response({"error": {"message": "model not found"}}, status=404)
+        return web.json_response({"choices": [{"message": {"content": "olá", "tool_calls": [
+            {"id": "c1", "function": {"name": "get_datetime", "arguments": "{}"}}]}}]})
+
+    app = web.Application()
+    app.router.add_post("/v1/chat/completions", chat)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, "127.0.0.1", 0)
+    await site.start()
+    port = site._server.sockets[0].getsockname()[1]
+    try:
+        cfg = CloudLLMCfg(base_url=f"http://127.0.0.1:{port}/v1", models=["inexistente", "bom"])
+        p = CloudProvider("gemini", cfg)
+        monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+        assert not await p.available()
+        monkeypatch.setenv("GEMINI_API_KEY", "chave-teste-123")
+        assert await p.available()
+        r = await p.chat([{"role": "user", "content": "oi"}], [])
+        assert r.text == "olá" and r.tool_calls[0].name == "get_datetime" and r.provider == "gemini"
+        assert seen == [("inexistente", "Bearer chave-teste-123"), ("bom", "Bearer chave-teste-123")]
+        assert "bom" in p.label
+        await p.chat([{"role": "user", "content": "oi"}], [])
+        assert seen[-1][0] == "bom" and len(seen) == 3          # lembra o modelo que funcionou
+    finally:
+        await runner.cleanup()
+
+
+def test_default_brain_chain_is_cloud_first():
+    from sexta.app import build_providers
+
+    s = load_settings()
+    names = [p.name for p in build_providers(s)]
+    assert names[:3] == ["gemini", "groq", "ollama"] and names[-1] == "offline"
+    assert "gemini" not in s.tts.fallback
+
+
+def test_write_env_key_only_allowed(tmp_path, monkeypatch):
+    from sexta.app import write_env_key
+
+    env = tmp_path / ".env"
+    env.write_text("SPOTIFY_CLIENT_ID=abc\nGEMINI_API_KEY=velha\n", encoding="utf-8")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    write_env_key(env, "GEMINI_API_KEY", "  AIzaNova_123-x  ")
+    assert env.read_text(encoding="utf-8") == "SPOTIFY_CLIENT_ID=abc\nGEMINI_API_KEY=AIzaNova_123-x\n"
+    import os
+    assert os.environ["GEMINI_API_KEY"] == "AIzaNova_123-x"
+    with pytest.raises(ValueError):
+        write_env_key(env, "SPOTIFY_CLIENT_ID", "zzzzzzzzzz")
+    with pytest.raises(ValueError):
+        write_env_key(env, "GROQ_API_KEY", "abc\nX=1")
+    write_env_key(env, "GEMINI_API_KEY", "")
+    assert env.read_text(encoding="utf-8") == "SPOTIFY_CLIENT_ID=abc\n" and "GEMINI_API_KEY" not in os.environ
+
+
+async def test_status_reports_keys_without_values(settings, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "segredo-nao-mostrar")
+    settings.llm.chain = ["offline"]
+    app = SextaApp(settings, Options(voice=False, prefetch=False, telemetry=False))
+    await app.start()
+    try:
+        st = await app.status()
+        assert st["keys"]["GEMINI_API_KEY"] is True
+        assert "segredo-nao-mostrar" not in json.dumps(st, default=str)
+    finally:
+        await app.shutdown()

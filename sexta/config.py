@@ -73,7 +73,7 @@ class FXCfg(_M):
 
 class TTSCfg(_M):
     provider: str = "edge"
-    fallback: list[str] = Field(default_factory=lambda: ["gemini", "winrt", "kokoro", "sapi", "null"])
+    fallback: list[str] = Field(default_factory=lambda: ["winrt", "kokoro", "sapi", "null"])
     voice: str = "pt-BR-FranciscaNeural"
     rate: float = 1.06
     pitch_hz: int = -4              # edge: tom um pouco mais grave soa mais "assistente"
@@ -103,14 +103,23 @@ class OpenAICompatCfg(_M):
     model: str = ""
 
 
+class CloudLLMCfg(_M):
+    base_url: str = ""              # vazio = endpoint oficial do provedor
+    models: list[str] = Field(default_factory=list)
+
+
 class LLMCfg(_M):
-    chain: list[str] = Field(default_factory=lambda: ["ollama", "openai_compat", "offline"])
+    chain: list[str] = Field(default_factory=lambda: ["gemini", "groq", "ollama", "openai_compat", "offline"])
     temperature: float = 0.4
     max_steps: int = 6
     timeout_seconds: float = 90
     early_speech: bool = True      # fala a 1ª frase enquanto o resto da resposta ainda é gerado
     ollama: OllamaCfg = Field(default_factory=OllamaCfg)
     openai_compat: OpenAICompatCfg = Field(default_factory=OpenAICompatCfg)
+    gemini: CloudLLMCfg = Field(default_factory=lambda: CloudLLMCfg(models=[
+        "gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"]))
+    groq: CloudLLMCfg = Field(default_factory=lambda: CloudLLMCfg(models=[
+        "openai/gpt-oss-120b", "llama-3.3-70b-versatile", "openai/gpt-oss-20b"]))
 
 
 class MemoryCfg(_M):
