@@ -182,6 +182,7 @@ window_end = "06:00"
 idle_minutes = 30               # só estuda se ninguém usou a assistente nos últimos N minutos
 max_skills_per_session = 3
 max_pages_per_topic = 3
+keep_awake = false              # true: o PC não suspende por ociosidade nas horas antes/durante o estudo (não muda o plano de energia)
 interests = ["atalhos de teclado úteis do Windows 11", "como organizar a pasta Downloads",
              "técnicas de produtividade pomodoro", "como verificar notícias falsas",
              "como liberar espaço em disco no Windows com segurança", "playlists para concentração no Spotify"]

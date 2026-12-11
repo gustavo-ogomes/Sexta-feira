@@ -204,3 +204,26 @@ async def test_news_briefing_focuses_each_item_in_order(settings):
         assert line.startswith("Por fim, em ciência: Notícia 2.") and "há 3 horas" in line
     finally:
         await app.shutdown()
+
+
+async def test_ollama_structured_output_schema_is_sent():
+    from sexta.brain.learner import SKILL_SCHEMA
+    seen = {}
+
+    async def chat(request):
+        seen["body"] = await request.json()
+        resp = web.StreamResponse()
+        await resp.prepare(request)
+        await resp.write((json.dumps({"message": {"content": '{"nome": "x"}'}}) + "\n").encode())
+        await resp.write((json.dumps({"done": True}) + "\n").encode())
+        return resp
+
+    app = web.Application()
+    app.router.add_post("/api/chat", chat)
+    runner, port = await _serve(app)
+    try:
+        p = OllamaProvider(OllamaCfg(base_url=f"http://127.0.0.1:{port}", model="qwen3:8b"))
+        r = await p.chat([{"role": "user", "content": "x"}], [], json_schema=SKILL_SCHEMA)
+        assert seen["body"]["format"]["required"][0] == "nome" and r.text == '{"nome": "x"}'
+    finally:
+        await runner.cleanup()

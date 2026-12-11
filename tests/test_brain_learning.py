@@ -229,3 +229,19 @@ def test_learner_schedule_and_topics(settings, tmp_path, memory, bus):
     sk, _ = store.save(store.validate(dict(SPEC)))
     assert learner.pick_topics(3) == [f"{sk.nome} (aprofundar)"]
     v.close()
+
+
+def test_keep_awake_window(settings, tmp_path, memory, bus):
+    import datetime as dt
+    v, store = make_store(tmp_path, memory)
+    learner = Learner(settings, bus, memory, FakeAgent([]), FakeWeb(), store, FakeRegistry())
+    d = dt.date(2026, 1, 2)
+    assert not learner.wants_awake(dt.datetime.combine(d, dt.time(23, 0)))      # desligado por padrão
+    settings.learning.keep_awake = True
+    assert learner.wants_awake(dt.datetime.combine(d, dt.time(23, 0)))          # 3 h antes de 01:00
+    assert learner.wants_awake(dt.datetime.combine(d, dt.time(2, 0)))
+    assert not learner.wants_awake(dt.datetime.combine(d, dt.time(15, 0)))
+    memory.kv_set("learning_last_session_date", d.isoformat())
+    assert not learner.wants_awake(dt.datetime.combine(d, dt.time(2, 0)))       # estudo da noite já feito
+    assert learner.wants_awake(dt.datetime.combine(d, dt.time(23, 30)))         # mas a próxima noite ainda não
+    v.close()

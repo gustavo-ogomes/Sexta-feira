@@ -56,11 +56,13 @@ class OllamaProvider(LLMProvider):
         return self._ok
 
     async def chat(self, messages: list[Message], tools: list[dict], *, temperature: float = 0.4,
-                   on_delta: DeltaCallback = None) -> LLMResponse:
+                   on_delta: DeltaCallback = None, json_schema: dict | None = None) -> LLMResponse:
         body = {"model": self.cfg.model, "messages": to_ollama_messages(messages), "stream": True,
                 "options": {"temperature": temperature}, "keep_alive": self.cfg.keep_alive, "think": False}
         if tools:
             body["tools"] = tools
+        if json_schema:
+            body["format"] = json_schema      # saída estruturada (Ollama ≥ 0.5): JSON garantido no formato pedido
         text, calls = "", []
         try:
             async with aiohttp.ClientSession() as s:

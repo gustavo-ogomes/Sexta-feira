@@ -155,6 +155,7 @@ class LearningCfg(_M):
     idle_minutes: int = 30
     max_skills_per_session: int = 3
     max_pages_per_topic: int = 3
+    keep_awake: bool = False         # impede a suspensão por ociosidade de 3 h antes da janela até o fim do estudo
     interests: list[str] = Field(default_factory=lambda: [
         "atalhos de teclado úteis do Windows 11", "como organizar a pasta Downloads", "técnicas de produtividade pomodoro",
         "como verificar notícias falsas", "como liberar espaço em disco no Windows com segurança",

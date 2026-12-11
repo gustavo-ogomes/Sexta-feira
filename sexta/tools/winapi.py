@@ -203,3 +203,18 @@ def hotkey(*vks: int) -> None:
         user32.keybd_event(vk, 0, 0, 0)
     for vk in reversed(vks):
         user32.keybd_event(vk, 0, 2, 0)
+
+
+_ES_CONTINUOUS, _ES_SYSTEM_REQUIRED = 0x80000000, 0x00000001
+
+
+def keep_awake(on: bool) -> bool:
+    """Impede (on=True) ou volta a permitir a suspensão automática do sistema por ociosidade.
+    Não altera configurações de energia: é um pedido temporário do processo (SetThreadExecutionState),
+    desfeito ao chamar com False ou ao encerrar o aplicativo. A tela pode desligar normalmente."""
+    if not IS_WIN:
+        return False
+    import ctypes
+
+    flags = _ES_CONTINUOUS | (_ES_SYSTEM_REQUIRED if on else 0)
+    return bool(ctypes.windll.kernel32.SetThreadExecutionState(flags))
