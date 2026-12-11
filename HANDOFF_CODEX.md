@@ -77,9 +77,12 @@ checklist abaixo, corrigindo o que falhar (prioridade: janela/bandeja → microf
 4. "Abra o Spotify", "Coloque Highway to Hell", "Mostre quanto espaço tenho no disco C", "Feche o aplicativo que está aberto" (deve pedir confirmação).
 5. "Mostre as notícias" com feeds reais (`python scripts/check_feeds.py` antes; corrigir URLs quebradas em `config/default.toml`).
 6. Painel ⚙ Sistema: todos os itens verdes que deveriam estar; "Resumo do dia"; histórico na gaveta Memória.
-7. Cérebro: "estude sobre organização de estudos" (Ollama + internet) → habilidade em `data/cerebro/Habilidades`, aviso
+7. Notícias: "me conte as notícias" → briefing narrado (centro + laterais); clicar numa lateral relê; Esc encerra.
+   Conferir sons de interface e notificações; se a janela ficar lenta, ativar "Efeitos leves" e anotar o modelo da GPU.
+8. Voz: `python scripts/voice_check.py` e registrar RTF/latência em `docs/VOZ.md`.
+9. Cérebro: "estude sobre organização de estudos" (Ollama + internet) → habilidade em `data/cerebro/Habilidades`, aviso
    falado e mapa neural; aba Habilidades: aprovar/desativar; abrir `data/cerebro` no Obsidian.
-8. Medir CPU em standby e com a UI aberta; registrar em `docs/05`.
+10. Medir CPU em standby e com a UI aberta; registrar em `docs/05`.
 
 ## 11. Último checkpoint confirmado
 Ver `git log -1` na branch `claude/lucid-gates-kxdqwh` (o hash exato está em `docs/STATUS_DO_PROJETO.md`).

@@ -60,3 +60,19 @@
   habilidades no prompt (não aprovadas exigem confirmação), anúncio ao acordar + mapa neural 3D (`frontend/js/brain.js`),
   aba Habilidades. Guia: `docs/CEREBRO.md`.
 - 70 testes automatizados passando.
+
+### Sessão 03 (continuação) — 11/12/2026
+- Notícias: ferramenta `present_news` e `Orchestrator.present_news` — narração item a item (`Persona.news_line`:
+  título, essência do resumo, fonte, há quanto tempo, confirmações), eventos `news.briefing`/`news.focus`;
+  `frontend/js/briefing.js` posiciona a notícia em foco no centro e acomoda as anteriores em colunas laterais
+  (vidro, transições de 1 s, "a seguir"); clique numa lateral traz de volta e relê (`ui.news.read`).
+- Notificações flutuantes de vidro (habilidade nova, estudo, lembrete, notícias atualizadas, autorização).
+- HUD: painéis de vidro com colchetes e numeração, grade holográfica, moldura com leituras reais (sessão, fps,
+  enlace, modo), histórico de CPU/RAM; sons de interface por WebAudio; modo "efeitos leves" e reduced-motion.
+- Voz: 1º trecho = 1ª oração quando a frase é longa (latência do 1º áudio de 2,4 s → 1,3 s na bancada), pausas
+  de 0,12/0,22 s entre trechos; `scripts/voice_check.py` (RTF mediano 0,27, sem clipping).
+- Estudo: `format` com JSON Schema no Ollama; `keep_awake` opcional via `SetThreadExecutionState`.
+- Testes: roteador offline parametrizado (25 frases), briefing, esquema estruturado, agenda de keep-awake — 99 testes.
+- Documentação: README profissional com capturas (`docs/img/`), arquitetura atualizada, stack com licenças,
+  `docs/VOZ.md` com medições e caminho para voz própria, pesquisa atualizada com fontes.
+

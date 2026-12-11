@@ -41,6 +41,11 @@ habilidades aprendidas sozinha (estudo noturno na web, validadas), aplicadas no 
 mapa neural 3D e aba Habilidades; 5 ferramentas novas (`vault_search`, `vault_read`, `list_skills`,
 `show_brain_map`, `study_now`); 70 testes.
 Futuro (pedido do usuário): treinar um modelo de voz próprio.
+**Continuação da sessão 03:** briefing de notícias narrado (notícia no centro, anteriores em janelas de vidro nas
+laterais, clique para reouvir), notificações flutuantes, HUD com painéis de vidro, grade holográfica, moldura e
+leituras reais, gráfico de CPU/RAM, sons de interface sintetizados, modo de efeitos leves; voz com 1ª oração
+antecipada e pausas naturais; bancada `scripts/voice_check.py`; estudo com saída estruturada (Ollama) e opção
+`keep_awake`; doctor ampliado; documentação revisada (README com capturas, arquitetura, stack, voz, pesquisa); 99 testes.
 
 ## Próximas tarefas
 1. **Próxima tarefa exata:** no Windows, rodar `scripts\install_windows.bat` → `python scripts\doctor.py` → corrigir
