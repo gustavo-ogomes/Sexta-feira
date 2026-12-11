@@ -257,6 +257,26 @@ class Orchestrator:
             return
         await self.after_reply(turn.source)
 
+    async def read_news_item(self, item_id: str) -> None:
+        """Releitura de uma notícia escolhida na apresentação (clique numa janela lateral)."""
+        news = self.services.get("news")
+        items = news.last_result if news else []
+        idx = next((i for i, it in enumerate(items) if it.id == item_id), -1)
+        if idx < 0:
+            return
+        if self.busy():
+            await self.stop(silent=True)
+        self._touch()
+        item = items[idx]
+
+        async def run() -> None:
+            await self.bus.publish("news.focus", {"id": item.id, "index": idx, "total": len(items)})
+            line = self.persona.news_line(item, 0, 1).split(": ", 1)[-1]
+            if await self.say(line, kind="news", show=False):
+                await self.after_reply("text")
+
+        self._task = asyncio.get_running_loop().create_task(run())
+
     async def present_news(self, categories: list[str] | None = None, count: int = 5) -> bool:
         """Apresentação guiada: cada notícia vai ao centro da tela enquanto é narrada; as já narradas se
         organizam nos arredores. Interrompível a qualquer momento (parar / barge-in)."""

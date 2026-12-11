@@ -6,14 +6,19 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const ago = (h) => h == null ? "" : h < 1 ? `há ${Math.max(1, Math.round(h * 60))} min` : h < 24 ? `há ${Math.round(h)} h` : `há ${Math.round(h / 24)} d`;
 
 export class Briefing {
-  constructor(root, { onOpen, onClose } = {}) {
+  constructor(root, { onOpen, onClose, onPick } = {}) {
     this.root = root; this.stage = root.querySelector(".bf-stage");
     this.counter = root.querySelector(".bf-count"); this.bar = root.querySelector(".bf-bar");
     this.next = root.querySelector(".bf-next");
-    this.onOpen = onOpen || (() => {}); this.onClose = onClose || (() => {});
+    this.onOpen = onOpen || (() => {}); this.onClose = onClose || (() => {}); this.onPick = onPick || (() => {});
     this.cards = []; this.focusIdx = -1; this.done = false;
     root.querySelector(".bf-close").onclick = () => this.onClose();
-    this.stage.addEventListener("click", (e) => { const c = e.target.closest(".gwin"); if (c && c.dataset.link) this.onOpen(c.dataset.link); });
+    // clique: janela lateral volta ao centro e é lida de novo; a do centro abre a matéria no navegador
+    this.stage.addEventListener("click", (e) => {
+      const c = e.target.closest(".gwin"); if (!c) return;
+      if (c.classList.contains("focus")) { if (c.dataset.link) this.onOpen(c.dataset.link); }
+      else if (c.classList.contains("docked")) this.onPick(c.dataset.id);
+    });
     new ResizeObserver(() => this.place()).observe(this.stage);
   }
 
@@ -25,7 +30,8 @@ export class Briefing {
     this.bar.innerHTML = items.map(() => "<i></i>").join("");
     items.forEach((it, i) => {
       const el = document.createElement("article");
-      el.className = "gwin queued" + (it.image ? "" : " noimg"); el.dataset.link = it.link || ""; el.style.setProperty("--d", `${i * 40}ms`);
+      el.className = "gwin queued" + (it.image ? "" : " noimg"); el.dataset.link = it.link || ""; el.dataset.id = it.id;
+      el.title = "Clique para ouvir de novo"; el.style.setProperty("--d", `${i * 40}ms`);
       const pub = fmtDate(it.published);
       const img = it.image ? `<div class="gw-img" style="background-image:url('${esc(it.image)}')"></div>` : `<div class="gw-img none"><span>${esc((it.category_label || "").slice(0, 2))}</span></div>`;
       el.innerHTML = `<span class="gw-corner tl"></span><span class="gw-corner br"></span><span class="gw-sheen"></span>
@@ -51,8 +57,13 @@ export class Briefing {
 
   focus(id) {
     const i = this.cards.findIndex((c) => c.it.id === id); if (i < 0) return;
+    const replay = this.done || this.cards[i].el.classList.contains("docked");
     this.focusIdx = i;
-    this.cards.forEach((c, k) => { c.el.classList.toggle("queued", k > i); c.el.classList.toggle("focus", k === i); c.el.classList.toggle("docked", k < i); });
+    if (replay) {   // releitura: só essa vem ao centro; as outras ficam (ou voltam) nas laterais
+      this.cards.forEach((c, k) => { c.el.classList.remove("queued"); c.el.classList.toggle("focus", k === i); c.el.classList.toggle("docked", k !== i); });
+    } else {
+      this.cards.forEach((c, k) => { c.el.classList.toggle("queued", k > i); c.el.classList.toggle("focus", k === i); c.el.classList.toggle("docked", k < i); });
+    }
     const el = this.cards[i].el; el.classList.remove("enter"); void el.offsetWidth; el.classList.add("enter");
     [...this.bar.children].forEach((b, k) => { b.className = k < i ? "done" : k === i ? "on" : ""; });
     this.counter.textContent = `${String(i + 1).padStart(2, "0")} / ${String(this.cards.length).padStart(2, "0")}`;

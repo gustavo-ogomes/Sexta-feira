@@ -207,7 +207,8 @@ $("#news-close").onclick = () => setLayout("conversation");
 $("#btn-news").onclick = () => { setLayout("news"); link.send("ui.news", {}); };
 $("#news-present") && ($("#news-present").onclick = () => link.send("ui.text", { text: "apresente as notícias" }));
 link.on("ui.layout", (d) => { if (d.mode === "brain") openBrain(d.highlight || []); else { closeBrain(); setLayout(["news", "briefing"].includes(d.mode) ? d.mode : "conversation"); } });
-briefing = new Briefing($("#briefing"), { onOpen: (url) => link.send("ui.open_url", { url }), onClose: () => { link.send("ui.stop"); setLayout("conversation"); } });
+briefing = new Briefing($("#briefing"), { onOpen: (url) => link.send("ui.open_url", { url }), onClose: () => { link.send("ui.stop"); setLayout("conversation"); },
+  onPick: (id) => link.send("ui.news.read", { id }) });
 link.on("news.briefing", (d) => {
   if (d.stage === "start") { setLayout("briefing"); briefing.start(d.items || []); }
   else if (d.stage === "end") { if (d.items && !d.items.length) setLayout("conversation"); else briefing.end(); }

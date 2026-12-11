@@ -202,6 +202,10 @@ async def test_news_briefing_focuses_each_item_in_order(settings):
         assert any(t == "ui.layout" and d.get("mode") == "briefing" for t, d in events)
         line = app.persona.news_line(news.last_result[2], 2, 3)
         assert line.startswith("Por fim, em ciência: Notícia 2.") and "há 3 horas" in line
+        events.clear()
+        await app.handle_ui("ui.news.read", {"id": "n1"}, None)
+        await asyncio.wait_for(app.orch._task, 5)
+        assert [d["id"] for t, d in events if t == "news.focus"] == ["n1"]
     finally:
         await app.shutdown()
 

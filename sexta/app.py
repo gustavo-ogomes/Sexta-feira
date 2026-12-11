@@ -323,6 +323,8 @@ class SextaApp:
                 await self.server.send(ws, "status", await self.status())
             self._bg.add(t := asyncio.get_running_loop().create_task(connect()))
             t.add_done_callback(self._bg.discard)
+        elif topic == "ui.news.read":
+            await o.read_news_item(str(data.get("id", "")))
         elif topic == "ui.brain.graph":
             v = self.services["vault"]
             await asyncio.to_thread(v.scan)
