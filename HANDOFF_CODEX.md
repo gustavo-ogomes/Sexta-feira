@@ -1,0 +1,78 @@
+# HANDOFF — continuação pelo Codex
+
+## 1. Objetivo
+Assistente pessoal de desktop para Windows ("SEXTA-FEIRA", nome definitivo proposto: ASTÉRIA) com interface
+cinematográfica, ativação por voz, IA intercambiável, memória, notícias, pesquisa, automação segura do Windows e
+Spotify — somente com tecnologias gratuitas. Visão completa no prompt original resumido em `docs/01`–`docs/04`.
+
+## 2. Arquitetura
+Processo Python único. Núcleo asyncio (thread própria) + servidor aiohttp em 127.0.0.1 (porta aleatória, token
+por execução) que serve `frontend/` e um WebSocket. Janela pywebview (thread principal) carrega essa URL.
+Módulos se comunicam pelo `EventBus` (pub/sub); `StateMachine` dirige UI e áudio. Detalhes: `docs/03_ARQUITETURA.md`.
+
+## 3. Tecnologias
+Python 3.11–3.13, aiohttp, pydantic, SQLite/FTS5, feedparser, ddgs, psutil, send2trash, pywebview, pystray,
+pywin32/pycaw, sounddevice, Vosk, faster-whisper, (opcional) Piper, Kokoro, openWakeWord, trafilatura.
+Frontend: HTML/CSS/JS ES modules sem build, Canvas 2D, fontes OFL embutidas. Licenças: `docs/02`.
+
+## 4. Organização
+```
+sexta/app.py              composition root (monta tudo; handlers das mensagens ui.*)
+sexta/__main__.py         CLI: --browser --no-window --standby --compact --no-voice --port
+sexta/core/               events.py, state.py, orchestrator.py (fluxo de ativação/turnos/stop), persona.py
+sexta/brain/              agent.py (laço de tool calling), prompts.py, providers/{ollama,openai_compat,offline,scripted}
+sexta/tools/              base.py (Tool/RiskLevel/Confirmation), registry.py, system, apps, files, web, spotify, memory_tools, winapi
+sexta/security/           permissions.py (confirmação vinculada a hash), paths.py (PathGuard)
+sexta/memory/store.py     SQLite: conversas, memórias (FTS5), auditoria, kv
+sexta/news/aggregator.py  RSS → itens com datas, dedupe, relevância, imagens
+sexta/web/search.py       ddgs/SearXNG, Wikipédia, leitura de páginas (anti-SSRF)
+sexta/voice/              engines.py (wake/STT), input.py (microfone + Endpointer VAD)
+sexta/tts/                providers.py, fx.py (DSP), speaker.py (fila, interrupção, envelope, saída local ou pela UI)
+sexta/server/app.py       HTTP/WS, CSP, token
+sexta/shell/desktop.py    pywebview, bandeja, RegisterHotKey, modos de janela
+frontend/                 index.html, css/main.css, js/{app,core,news,ws}.js
+```
+
+## 5. Como executar
+Windows: `scripts\install_windows.bat` e depois `scripts\run_windows.bat` (ou `python -m sexta`).
+Desenvolvimento em qualquer SO: `python -m sexta --browser --no-voice`. Testes: `python -m pytest` (43 passando).
+Painel de notícias offline: `python scripts/fixture_feeds.py` + `config/user.toml` apontando os feeds para
+`http://127.0.0.1:8790/<categoria>.xml` (categorias: internacional, nacional, tecnologia, ia, ciencia, economia).
+
+## 6. Implementado
+Ver tabela completa em `docs/05_TESTES_E_LIMITACOES.md` (✅ testado aqui / 🟡 implementado, validar no Windows).
+
+## 7. Incompleto / não validado
+- Nada foi executado em Windows real: janela pywebview, bandeja, atalho, SAPI, Win32 (abrir/fechar apps, mídia),
+  microfone, Vosk/Whisper, Spotify e feeds reais estão implementados mas **não validados**.
+- Sem Ollama real: o protocolo foi testado contra um servidor falso.
+- Barge-in (interromper a fala por voz) não implementado; TTS não faz streaming por frase.
+- Leitura de PDF/DOCX em `read_file` não implementada (só texto).
+- Sem empacotamento (PyInstaller) e sem instalador.
+
+## 8. Problemas encontrados
+- Contêiner de desenvolvimento sem rede externa (só PyPI/npm) e sem áudio → testes com fixtures/servidores falsos.
+- Spotify: tocar via API exige Premium (fallback implementado).
+- Transparência do WebView2 inconsistente entre versões → janela opaca, frameless.
+
+## 9. Decisões pendentes (do usuário)
+1. Nome definitivo (proposta ASTÉRIA) → muda `[assistant] name` e, se inventado, exige wake word treinada.
+2. Voz: ElevenLabs (pago) × Kokoro/Piper (local). Passos em `docs/VOZ.md`.
+3. Usar Spotify Premium + app de desenvolvedor? (`docs/SPOTIFY.md`)
+4. Modelo local (qwen3:8b × qwen3:4b) conforme a RAM do PC.
+
+## 10. Primeira tarefa do Codex
+Rodar no Windows: `scripts\install_windows.bat`, `ollama pull qwen3:8b`, `python -m sexta`, e percorrer o
+checklist abaixo, corrigindo o que falhar (prioridade: janela/bandeja → microfone/wake word → SAPI → apps → notícias reais):
+1. Janela abre, animação de boot, chips de status corretos; ✕ oculta na bandeja; Ctrl+Alt+Espaço reabre.
+2. "Sexta-feira, hora de trabalhar" ativa; depois "Sexta-feira" sozinho ativa.
+3. "Abra o Spotify", "Coloque Highway to Hell", "Mostre quanto espaço tenho no disco C", "Feche o aplicativo que está aberto" (deve pedir confirmação).
+4. "Mostre as notícias" com feeds reais (`python scripts/check_feeds.py` antes; corrigir URLs quebradas em `config/default.toml`).
+5. Medir CPU em standby e com a UI aberta; registrar em `docs/05`.
+
+## 11. Último checkpoint confirmado
+Ver `git log -1` na branch `claude/lucid-gates-kxdqwh` (o hash exato está em `docs/STATUS_DO_PROJETO.md`).
+
+## 12. Sincronização remota
+Push regular para `origin/claude/lucid-gates-kxdqwh` (GitHub `gustavo-ogomes/Sexta-feira`) funcionando em todos os
+checkpoints. Nenhum PR foi aberto (não solicitado).

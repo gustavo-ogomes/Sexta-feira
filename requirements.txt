@@ -1,0 +1,21 @@
+# Núcleo (todas gratuitas e de código aberto — ver docs/02_STACK_TECNOLOGICA.md)
+aiohttp>=3.9
+pydantic>=2.6
+python-dotenv>=1.0
+feedparser>=6.0
+numpy>=1.26
+psutil>=5.9
+send2trash>=1.8
+ddgs>=9.0
+# Interface desktop
+pywebview>=6.0
+pystray>=0.19
+pillow>=10.0
+# Windows
+pywin32>=306; sys_platform == "win32"
+pycaw>=20240210; sys_platform == "win32"
+comtypes>=1.4; sys_platform == "win32"
+# Voz
+sounddevice>=0.4.6
+vosk>=0.3.45
+faster-whisper>=1.0

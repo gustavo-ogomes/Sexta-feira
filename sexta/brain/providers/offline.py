@@ -20,7 +20,7 @@ CATS = {"internacionais": "internacional", "internacional": "internacional", "mu
 def _n(t: str) -> str:
     t = unicodedata.normalize("NFKD", t.lower())
     t = "".join(c for c in t if not unicodedata.combining(c))
-    return re.sub(r"\s+", " ", re.sub(r"[^\w\s:/.\-]", " ", t)).strip()
+    return re.sub(r"\s+", " ", re.sub(r"[^\w\s:/.]", " ", t)).strip()
 
 
 _POLITE = r"^(?:(?:por favor|pfv|ei|ok|sexta feira|sexta|entao|agora|voce pode|pode|consegue|quero que voce)\s+)*"
