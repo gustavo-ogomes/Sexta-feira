@@ -146,8 +146,29 @@ function gauge(id, pct) {
   el.querySelector("b").textContent = `${Math.round(v)}%`;
   el.classList.toggle("hot", v > 85);
 }
+const hist = { cpu: [], ram: [] };
+function drawSpark() {
+  const cv = $("#spark"); if (!cv) return;
+  const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  g.strokeStyle = "rgba(140,220,255,.07)"; g.lineWidth = 1;
+  for (let y = 0.25; y < 1; y += 0.25) { g.beginPath(); g.moveTo(0, H * y); g.lineTo(W, H * y); g.stroke(); }
+  const css = getComputedStyle(document.body);
+  for (const [key, col] of [["ram", css.getPropertyValue("--violet")], ["cpu", css.getPropertyValue("--cyan")]]) {
+    const a = hist[key]; if (a.length < 2) continue;
+    const step = W / 59, pts = a.map((v, i) => [W - (a.length - 1 - i) * step, H - 4 - (H - 10) * v / 100]);
+    g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    g.strokeStyle = col.trim(); g.lineWidth = 1.4; g.shadowColor = col.trim(); g.shadowBlur = 6; g.stroke(); g.shadowBlur = 0;
+    g.lineTo(pts.at(-1)[0], H); g.lineTo(pts[0][0], H); g.closePath();
+    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, col.trim() + "33"); gr.addColorStop(1, "transparent"); g.fillStyle = gr; g.fill();
+  }
+}
 link.on("system.telemetry", (d) => {
   gauge("#g-cpu", d.cpu); gauge("#g-ram", d.ram_percent);
+  hist.cpu.push(d.cpu || 0); hist.ram.push(d.ram_percent || 0);
+  if (hist.cpu.length > 60) { hist.cpu.shift(); hist.ram.shift(); }
+  drawSpark();
   $("#disks").innerHTML = (d.disks || []).slice(0, 4).map((k) => `<div class="disk-row">${esc(k.mount)} · ${k.free_gb} GB livres<div class="bar"><i style="width:${k.used_percent}%"></i></div></div>`).join("");
   const rows = [["Memória", `${d.ram_used_gb}/${d.ram_total_gb} GB`], ["Ligado há", `${d.uptime_h} h`]];
   if (d.battery) rows.push(["Bateria", `${d.battery.percent}%${d.battery.plugged ? " ⚡" : ""}`]);
@@ -482,3 +503,14 @@ link.on("reminder.due", (d) => toasts.show({ title: "Lembrete", text: d.text, ki
 link.on("news.done", (d) => { if (ui.layout !== "news" && !briefing.active && d.items?.length) toasts.show({ title: "Notícias atualizadas", text: `${d.items.length} notícias · toque para apresentar`, icon: "◉", onClick: () => link.send("ui.text", { text: "apresente as notícias" }) }); });
 link.on("confirm.request", (c) => { if (document.hidden) return; toasts.show({ title: "Autorização necessária", text: c.title, kind: "warn", icon: "!", ttl: 5000 }); });
 link.on("tool.finished", (d) => { if (!d.ok && ui.layout === "briefing") toasts.show({ title: TOOL_LABEL[d.tool] || d.tool, text: d.message, kind: "fail", icon: "×" }); });
+
+// ------------------------------------------------------------------ leituras do HUD (dados reais da sessão)
+const t0 = Date.now(); let frames = 0, lastFps = performance.now();
+(function countFrames() { frames++; requestAnimationFrame(countFrames); })();
+setInterval(() => {
+  const s = Math.floor((Date.now() - t0) / 1000), p2 = (n) => String(n).padStart(2, "0");
+  $("#hud-session").textContent = `SESSÃO ${p2(Math.floor(s / 3600))}:${p2(Math.floor(s / 60) % 60)}:${p2(s % 60)}`;
+  const now = performance.now(); $("#hud-fps").textContent = `${Math.round(frames * 1000 / (now - lastFps))} FPS`; frames = 0; lastFps = now;
+  $("#hud-link").textContent = $("#chip-link").classList.contains("on") ? "ENLACE ESTÁVEL" : "ENLACE —";
+  $("#hud-state").textContent = `MODO ${(ui.layout || "conversation").replace("conversation", "conversa").replace("news", "notícias").toUpperCase()}`;
+}, 1000);

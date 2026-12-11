@@ -8,7 +8,14 @@
 <link rel="stylesheet" href="/static/css/main.css">
 </head>
 <body class="layout-conversation booting" data-state="booting">
+<div class="holo-grid" aria-hidden="true"></div>
 <canvas id="scene" aria-hidden="true"></canvas>
+<div class="hud-frame" aria-hidden="true">
+  <i class="hc tl"></i><i class="hc tr"></i><i class="hc bl"></i><i class="hc br"></i>
+  <div class="hud-ruler"></div>
+  <div class="hud-read left"><span id="hud-session">SESSÃO 00:00:00</span><span id="hud-fps">— FPS</span></div>
+  <div class="hud-read right"><span id="hud-link">ENLACE —</span><span id="hud-state">MODO —</span></div>
+</div>
 
 <!-- Inicialização -->
 <div id="boot" aria-live="polite">
@@ -56,6 +63,7 @@
     <div class="gauge" id="g-cpu"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26"/><circle class="v" cx="32" cy="32" r="26"/></svg><b>0%</b><small>CPU</small></div>
     <div class="gauge" id="g-ram"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26"/><circle class="v" cx="32" cy="32" r="26"/></svg><b>0%</b><small>RAM</small></div>
   </div>
+  <div class="spark"><canvas id="spark" aria-label="Histórico de CPU e memória"></canvas><span class="sp-l"><i class="c"></i>CPU <i class="r"></i>RAM · 2,5 min</span></div>
   <div id="disks" class="disks"></div>
   <div class="kv" id="sysinfo"></div>
   <h3>Atividade</h3>
@@ -71,8 +79,8 @@
 
 <!-- Painel direito: conversa -->
 <section class="panel right" id="panel-chat" aria-label="Conversa">
-  <h3>Conversa <button class="link" id="btn-memory" title="Memória, histórico e auditoria">memória</button>
-    <button class="link" id="btn-skills" title="Habilidades que ela aprendeu">habilidades</button></h3>
+  <h3>Conversa <span class="h-links"><button class="link" id="btn-memory" title="Memória, histórico e auditoria">memória</button>
+    <button class="link" id="btn-skills" title="Habilidades que ela aprendeu">habilidades</button></span></h3>
   <div class="messages" id="messages"></div>
 </section>
 
