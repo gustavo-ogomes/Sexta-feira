@@ -111,3 +111,18 @@ async def test_daily_briefing(settings, memory, bus):
     r = await DailyBriefing().run(None, ctx)
     assert r.ok and "ligar para a Ana" in r.message and "Manchete A (Fonte X)" in r.message and r.untrusted
     assert r.display["kind"] == "briefing" and r.display["news"][0]["link"] == "https://x.test/a"
+
+
+def test_close_current_skips_assistant(monkeypatch):
+    import os
+    import subprocess
+    from sexta.tools import apps, winapi
+    proc = subprocess.Popen(["sleep", "5"])
+    try:
+        wins = [{"hwnd": 1, "pid": os.getpid(), "title": "SEXTA-FEIRA", "minimized": False},   # python: protegido
+                {"hwnd": 2, "pid": proc.pid, "title": "Outro app", "minimized": False}]
+        monkeypatch.setattr(winapi, "list_windows", lambda: wins)
+        found = apps._match_processes("atual")
+        assert [p.pid for p in found] == [proc.pid]
+    finally:
+        proc.kill()

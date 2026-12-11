@@ -177,10 +177,19 @@ def _match_processes(spoken: str) -> list:
     q = norm(spoken)
     names = set(PROCESS_ALIASES.get(q, []))
     if q in ("atual", "aplicativo atual", "janela atual", "o que esta aberto", "este", "esse"):
+        # "Atual" = a janela de aplicativo mais à frente que NÃO é o assistente (que costuma estar em foco ao ouvir).
         try:
-            names.add(winapi.foreground_process_name().lower())
+            wins = winapi.list_windows()
         except winapi.NotSupported:
-            pass
+            return []
+        for w in wins:
+            try:
+                p = psutil.Process(w["pid"])
+                if (p.name() or "").lower() not in PROTECTED_PROCESSES:
+                    return [p]
+            except psutil.Error:
+                continue
+        return []
     procs = []
     for p in psutil.process_iter(["pid", "name"]):
         pname = (p.info.get("name") or "").lower()
