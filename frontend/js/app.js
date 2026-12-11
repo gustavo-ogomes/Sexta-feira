@@ -47,10 +47,16 @@ function bootSequence(hello) {
     const li = document.createElement("li");
     li.style.animationDelay = `${0.15 + i * 0.18}s`;
     const [txt, ok] = status[s];
-    li.innerHTML = `${s} ··· <b class="${ok ? "" : "warn"}">${esc(txt)}</b>`;
+    li.innerHTML = `<span>${s}</span><b class="${ok ? "" : "warn"}">${esc(txt)}</b>`;
     list.append(li);
   });
-  setTimeout(() => document.body.classList.remove("booting"), 2100);
+  const pct = $("#boot-pct"), t0 = performance.now();
+  (function tick(t) {
+    const k = Math.min(1, (t - t0) / 2200), v = Math.round(100 * (1 - Math.pow(1 - k, 3)));
+    pct.textContent = String(v).padStart(3, "0") + "%";
+    if (k < 1) requestAnimationFrame(tick);
+  })(t0);
+  setTimeout(() => document.body.classList.remove("booting"), 2500);
 }
 
 // ------------------------------------------------------------------ relógio
