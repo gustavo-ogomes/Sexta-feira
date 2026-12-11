@@ -67,3 +67,18 @@ async def test_read_docx_and_odt(settings, memory, bus, tmp_path):
     assert r.ok and r.untrusted and "Olá & mundo\nlinha 2" in r.data["content"]
     r = await ReadFile().run(PathArgs(path=str(home / "b.odt")), ctx)
     assert r.ok and "Relatório" in r.data["content"]
+
+
+def test_window_routes_and_matching(monkeypatch):
+    import os
+    from sexta.tools import apps, winapi
+    assert route("mostre a área de trabalho").arguments == {"action": "show_desktop"}
+    assert route("traga o Chrome para frente").arguments == {"action": "focus", "app": "Chrome"}
+    assert route("maximize o spotify").arguments == {"action": "maximize", "app": "spotify"}
+    wins = [{"hwnd": 1, "pid": os.getpid(), "title": "Relatório.docx - Word", "minimized": False},
+            {"hwnd": 2, "pid": os.getpid(), "title": "YouTube — Mozilla Firefox", "minimized": True}]
+    monkeypatch.setattr(winapi, "list_windows", lambda: wins)
+    assert apps._find_window("")["hwnd"] == 1
+    assert apps._find_window("firefox")["hwnd"] == 2
+    assert apps._find_window("relatorio")["hwnd"] == 1
+    assert apps._find_window("photoshop") is None

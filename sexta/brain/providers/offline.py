@@ -88,6 +88,16 @@ def route(text: str) -> ToolCall | None:
         return ToolCall("ui_mode", {"mode": "full"})
     if re.search(r"^(esconda|esconde|minimiza|minimize|oculta|oculte)( a janela| a interface)?$", t):
         return ToolCall("ui_mode", {"mode": "hide"})
+    if re.search(r"\b(mostre|mostra|mostrar|ver) (a )?area de trabalho\b|\bminimiz\w* tudo\b", t):
+        return ToolCall("window_control", {"action": "show_desktop"})
+    if re.search(r"\b(quais|liste|lista|listar) (as )?janelas\b|\bjanelas abertas\b", t):
+        return ToolCall("window_control", {"action": "list"})
+    if m := re.match(r"(?:traga|traz|trazer|mude para|muda para|va para|vai para|alterne para|foque(?: no| na)?)\s+(?:o |a )?(.+?)(?: para (?:a )?frente)?$", t):
+        return ToolCall("window_control", {"action": "focus", "app": _orig(text, m.group(1))})
+    if m := re.match(r"(minimize|minimiza|maximize|maximiza|restaure|restaura)\s+(?:o |a |essa |esta )?(.+)", t):
+        act = {"minimi": "minimize", "maximi": "maximize", "restau": "restore"}[m.group(1)[:6]]
+        app = "" if re.match(r"(janela|ela|isso)$", m.group(2)) else _orig(text, m.group(2))
+        return ToolCall("window_control", {"action": act, "app": app})
     if m := re.match(r"(?:abra|abre|abrir|inicie|inicia|execute|executa)\s+(?:a pasta|minha pasta|pasta)\s+(?:de |do |da )?(.+)", t):
         return ToolCall("open_folder", {"path": m.group(1)})
     if m := re.match(r"(?:abra|abre|abrir|inicie|inicia|execute|executa)\s+(?:o |a |meu |minha )?(.+)", t):

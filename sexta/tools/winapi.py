@@ -120,3 +120,73 @@ def start_menu_dirs() -> list[Path]:
         if base:
             dirs.append(Path(base) / "Microsoft" / "Windows" / "Start Menu" / "Programs")
     return [d for d in dirs if d.exists()]
+
+
+# ------------------------------------------------------------------ janelas
+SW = {"minimize": 6, "maximize": 3, "restore": 9}
+
+
+def list_windows() -> list[dict]:
+    """Janelas de aplicativo visíveis (ordem Z, de cima para baixo), exceto as do próprio assistente."""
+    if not IS_WIN:
+        raise NotSupported("Controle de janelas só no Windows.")
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.windll.user32
+    dwm = ctypes.windll.dwmapi
+    me = os.getpid()
+    out: list[dict] = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def _enum(hwnd, _lparam):
+        if not user32.IsWindowVisible(hwnd) or user32.GetWindow(hwnd, 4):   # 4 = GW_OWNER (diálogos/popups)
+            return True
+        cloaked = wintypes.DWORD()
+        dwm.DwmGetWindowAttribute(hwnd, 14, ctypes.byref(cloaked), ctypes.sizeof(cloaked))  # 14 = DWMWA_CLOAKED
+        if cloaked.value:
+            return True
+        n = user32.GetWindowTextLengthW(hwnd)
+        if n <= 0:
+            return True
+        buf = ctypes.create_unicode_buffer(n + 1)
+        user32.GetWindowTextW(hwnd, buf, n + 1)
+        pid = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if pid.value != me and buf.value not in ("Program Manager",):
+            out.append({"hwnd": int(hwnd), "pid": int(pid.value), "title": buf.value,
+                        "minimized": bool(user32.IsIconic(hwnd))})
+        return True
+
+    user32.EnumWindows(_enum, 0)
+    return out
+
+
+def window_action(hwnd: int, action: str) -> None:
+    if not IS_WIN:
+        raise NotSupported
+    import ctypes
+
+    user32 = ctypes.windll.user32
+    if action == "focus":
+        if user32.IsIconic(hwnd):
+            user32.ShowWindow(hwnd, SW["restore"])
+        # Truque documentado: um toque em ALT libera SetForegroundWindow para o processo atual.
+        user32.keybd_event(0x12, 0, 0, 0)
+        user32.keybd_event(0x12, 0, 2, 0)
+        user32.SetForegroundWindow(hwnd)
+    else:
+        user32.ShowWindow(hwnd, SW[action])
+
+
+def show_desktop() -> None:
+    """Win+D (alterna mostrar a área de trabalho)."""
+    if not IS_WIN:
+        raise NotSupported
+    import ctypes
+
+    user32 = ctypes.windll.user32
+    user32.keybd_event(0x5B, 0, 0, 0)
+    user32.keybd_event(0x44, 0, 0, 0)
+    user32.keybd_event(0x44, 0, 2, 0)
+    user32.keybd_event(0x5B, 0, 2, 0)

@@ -29,4 +29,6 @@
 - Barge-in opcional: durante a fala escuta só a palavra de ativação (desligado se o texto contém o próprio nome).
 - Painel "Sistema" na interface: estado de cada provedor de IA, microfone, wake word, STT, voz, Spotify, notícias,
   lembretes e pastas permitidas; ajustes só da sessão (sem gravar arquivos). Verificado no Chromium sem erros.
-- 52 testes automatizados passando.
+- `window_control` (Win32 via ctypes): focar/minimizar/maximizar/restaurar janela de um app, Win+D, listar janelas
+  (títulos tratados como conteúdo não confiável).
+- 53 testes automatizados passando.

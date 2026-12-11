@@ -67,7 +67,7 @@ Rodar no Windows: `scripts\install_windows.bat`, `ollama pull qwen3:8b`, `python
 checklist abaixo, corrigindo o que falhar (prioridade: janela/bandeja → microfone/wake word → SAPI → apps → notícias reais):
 1. Janela abre, animação de boot, chips de status corretos; ✕ oculta na bandeja; Ctrl+Alt+Espaço reabre.
 2. "Sexta-feira, hora de trabalhar" ativa; depois "Sexta-feira" sozinho ativa.
-3. "Me lembre em 1 minuto de testar" (aviso falado), "Como está o tempo em São Paulo?".
+3. "Traga o Chrome para frente", "Mostre a área de trabalho", "Me lembre em 1 minuto de testar" (aviso falado), "Como está o tempo em São Paulo?".
 4. "Abra o Spotify", "Coloque Highway to Hell", "Mostre quanto espaço tenho no disco C", "Feche o aplicativo que está aberto" (deve pedir confirmação).
 5. "Mostre as notícias" com feeds reais (`python scripts/check_feeds.py` antes; corrigir URLs quebradas em `config/default.toml`).
 6. Medir CPU em standby e com a UI aberta; registrar em `docs/05`.

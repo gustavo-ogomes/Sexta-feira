@@ -11,11 +11,11 @@
 ## Funcionalidades implementadas
 Interface cinematográfica (núcleo animado com 9 estados, boot, chat, telemetria, notícias em cartões, confirmação,
 memória/auditoria, modo compacto) · orquestrador com ativação em 2 fases e interrupção · agente com tool calling e
-fallback de provedores (Ollama → OpenAI-compat → offline) · memória SQLite/FTS5 · permissões por risco · 36 ferramentas
+fallback de provedores (Ollama → OpenAI-compat → offline) · memória SQLite/FTS5 · permissões por risco · 37 ferramentas
 (sistema, apps, arquivos incl. leitura de PDF/DOCX/ODT, web, notícias, Spotify, memória, UI, lembretes/temporizadores,
-previsão do tempo Open-Meteo) · voz (Vosk/openWakeWord/faster-whisper/VAD) · TTS (WinRT padrão → SAPI → nulo; Piper/Kokoro;
+previsão do tempo Open-Meteo, controle de janelas) · voz (Vosk/openWakeWord/faster-whisper/VAD) · TTS (WinRT padrão → SAPI → nulo; Piper/Kokoro;
 ElevenLabs desligado; efeitos; fala frase a frase com fallback em tempo de execução) · casca desktop (pywebview, bandeja,
-atalho) · 52 testes.
+atalho) · 53 testes.
 
 ## Em desenvolvimento / pendente
 Validação no Windows (tudo marcado 🟡 em `docs/05`) · barge-in (opcional, validar) · empacotamento (PyInstaller).
@@ -28,7 +28,7 @@ Voz WinRT (vozes OneCore) como padrão; fallback de TTS em tempo de execução; 
 digitadas; lembretes/temporizadores persistentes (`set_reminder`, `list_reminders`, `cancel_reminder`) com aviso falado;
 `weather` (Open-Meteo, sem chave); leitura de PDF (pypdf opcional)/DOCX/ODT; fala sintetizada frase a frase; cartões de
 clima/lembretes na UI; barge-in opcional (`[activation] barge_in`); painel "Sistema" (⚙) com diagnóstico ao vivo e ajustes de
-sessão (falar/silenciar, barge-in); roteador offline preserva acentos; 52 testes.
+sessão (falar/silenciar, barge-in); roteador offline preserva acentos; 53 testes.
 
 ## Próximas tarefas
 1. Validar no Windows (checklist em `HANDOFF_CODEX.md` §10).

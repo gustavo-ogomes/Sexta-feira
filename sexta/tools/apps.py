@@ -308,6 +308,58 @@ class OpenFolder(Tool):
         return ToolResult(True, f"Abri a pasta {p.name or p}.", {"path": str(p)})
 
 
+class WindowArgs(Args):
+    action: Literal["focus", "minimize", "maximize", "restore", "show_desktop", "list"] = Field(
+        ..., description="focus = trazer para frente; show_desktop = mostrar a área de trabalho; list = listar janelas")
+    app: str = Field("", max_length=80, description="Aplicativo ou parte do título; vazio = janela ativa (fora o assistente)")
+
+
+def _find_window(spoken: str) -> dict | None:
+    import psutil
+
+    wins = winapi.list_windows()
+    if not spoken.strip():
+        return wins[0] if wins else None
+    q = norm(spoken)
+    names = set(PROCESS_ALIASES.get(q, []))
+    for w in wins:
+        try:
+            pname = psutil.Process(w["pid"]).name().lower()
+        except psutil.Error:
+            continue
+        if pname in names or norm(pname.removesuffix(".exe")) == q.replace(" ", "") or q in norm(w["title"]):
+            return w
+    return None
+
+
+class WindowControl(Tool):
+    name = "window_control"
+    description = ("Gerencia janelas: trazer um aplicativo para frente, minimizar, maximizar, restaurar, "
+                   "mostrar a área de trabalho ou listar as janelas abertas.")
+    Args = WindowArgs
+    risk = RiskLevel.LOW
+    platforms = ("win32",)
+
+    def risk_for(self, args: WindowArgs, ctx: ToolContext) -> RiskLevel:
+        return RiskLevel.READ if args.action == "list" else RiskLevel.LOW
+
+    async def run(self, args: WindowArgs, ctx: ToolContext) -> ToolResult:
+        if args.action == "show_desktop":
+            await asyncio.to_thread(winapi.show_desktop)
+            return ToolResult(True, "Área de trabalho à vista.")
+        if args.action == "list":
+            wins = await asyncio.to_thread(winapi.list_windows)
+            titles = [w["title"][:80] for w in wins[:20]]
+            # Títulos vêm de páginas/documentos de terceiros: tratados como não confiáveis.
+            return ToolResult(True, f"{len(wins)} janela(s) aberta(s).", {"windows": titles}, untrusted=True)
+        w = await asyncio.to_thread(_find_window, args.app)
+        if not w:
+            return ToolResult(False, f"Não encontrei uma janela de '{args.app}'." if args.app else "Nenhuma janela aberta.")
+        await asyncio.to_thread(winapi.window_action, w["hwnd"], args.action)
+        verb = {"focus": "Trouxe para frente", "minimize": "Minimizei", "maximize": "Maximizei", "restore": "Restaurei"}
+        return ToolResult(True, f"{verb[args.action]}: {w['title'][:60]}.")
+
+
 class ListAppsArgs(Args):
     query: str = Field("", max_length=80)
 
@@ -324,4 +376,4 @@ class ListInstalledApps(Tool):
         return ToolResult(True, f"{len(names)} aplicativo(s) encontrados.", {"apps": names})
 
 
-TOOLS = [OpenApp(), CloseApp(), OpenUrl(), BrowserSearch(), OpenFolder(), ListInstalledApps()]
+TOOLS = [WindowControl(), OpenApp(), CloseApp(), OpenUrl(), BrowserSearch(), OpenFolder(), ListInstalledApps()]

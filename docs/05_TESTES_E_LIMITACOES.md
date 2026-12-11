@@ -24,6 +24,7 @@ Por isso cada item abaixo diz **como** foi verificado.
 | Modo limitado offline (roteador pt-BR) | ✅ | pytest (11 frases do prompt original) |
 | Abrir apps (Menu Iniciar + aliases), fechar apps (WM_CLOSE → terminate), URLs, pastas | 🟡 | correspondência de nomes em pytest; chamadas Win32 não executáveis aqui |
 | Mídia/volume (teclas virtuais, pycaw) | 🟡 | só Windows |
+| Janelas: focar, minimizar, maximizar, restaurar, área de trabalho, listar (`window_control`) | ✅ correspondência / 🟡 Win32 | pytest com lista de janelas simulada |
 | Spotify (PKCE + Web API; fallback `spotify:search:`) | 🟡 | não testado (sem conta/rede) |
 | Pesquisa web (ddgs/SearXNG), Wikipédia, leitura de páginas (com bloqueio SSRF) | 🟡 | rede bloqueada aqui |
 | Captura de microfone + VAD (Endpointer) | ✅ VAD / 🟡 captura | VAD em pytest com áudio sintético; sem PortAudio aqui |
