@@ -68,8 +68,42 @@ _ACRONYMS = {"RAM": "ram", "SSD": "esse esse dê", "HD": "agá dê", "Wi-Fi": "u
              "OK": "ok", "PDF": "pê dê efe", "URL": "u erre éle", "IA": "i a"}
 
 
+_MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
+           "novembro", "dezembro"]
+
+
+def _date(m: re.Match) -> str:
+    d, mo, y = int(m.group(1)), int(m.group(2)), m.group(3)
+    if not (1 <= d <= 31 and 1 <= mo <= 12):
+        return m.group(0)
+    out = f"{'primeiro' if d == 1 else d} de {_MONTHS[mo - 1]}"
+    if y:
+        out += f" de {int(y) + (2000 if len(y) == 2 else 0)}"
+    return out
+
+
+def _foreign_money(m: re.Match) -> str:
+    cur = {"US$": ("dólar", "dólares"), "€": ("euro", "euros"), "£": ("libra", "libras")}[m.group(1)]
+    num, scale = m.group(2), m.group(3)
+    if scale:
+        return f"{num} {_SCALE[scale.lower()]} de {cur[1]}"
+    return f"{num} {cur[0] if num == '1' else cur[1]}"
+
+
+_DM = re.compile(r"(\d+)/(\d+)()")
+_SCALE = {"mi": "milhões", "bi": "bilhões", "tri": "trilhões"}
+
+
 def normalize_pt(text: str) -> str:
     t = text
+    t = re.sub(r"https?://(?:www\.)?([\w.-]+)\S*", lambda m: m.group(1).replace(".", " ponto "), t)
+    t = re.sub(r"(US\$|€|£)\s?(\d+(?:,\d+)?)(?:\s?(mi|bi|tri)\b)?", _foreign_money, t)
+    t = re.sub(r"R\$\s?(\d+(?:,\d+)?)\s?(mi|bi|tri)\b", lambda m: f"{m.group(1)} {_SCALE[m.group(2)]} de reais", t)
+    t = re.sub(r"\b(\d+(?:,\d+)?)\s?(mi|bi|tri)\b", lambda m: f"{m.group(1)} {_SCALE[m.group(2)]}", t)
+    t = re.sub(r"\b(\d{1,2})/(\d{1,2})/(\d{4}|\d{2})\b", _date, t)
+    t = re.sub(r"(?i)\b(dia|em|até|desde|de) (\d{1,2})/(\d{1,2})\b",
+               lambda m: m.group(1) + " " + _date(_DM.match(m.group(2) + "/" + m.group(3))), t)
+    t = re.sub(r"(?<![\w])\+(\d)", r"mais \1", t)
     t = re.sub(r"R\$\s?(\d{1,3}(?:\.\d{3})*|\d+)(?:,(\d{1,2}))?", _money, t)
     t = re.sub(r"\b(\d{1,2})[:h](\d{2})\b", _time, t)
     t = re.sub(r"(-?\d+(?:,\d+)?)\s?°\s?C\b", lambda m: f"{m.group(1)} graus Celsius", t)

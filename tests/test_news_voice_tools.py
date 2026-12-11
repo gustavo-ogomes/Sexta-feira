@@ -191,3 +191,14 @@ def test_split_sentences_speaks_first_clause_early():
     assert parts[0] == "Em São Paulo faz 23 °C agora," and "".join(parts).replace(" ", "").endswith("guarda-chuva.")
     assert split_sentences("Bom dia, senhor. Estou aqui.") == ["Bom dia, senhor. Estou aqui."]
     assert split_sentences("O valor é R$ 3.499,90 hoje e amanhã será o mesmo valor de sempre, sem mudança.")[0].startswith("O valor é R$ 3.499,90 hoje")
+
+
+def test_normalize_pt_news_patterns():
+    from sexta.tts.normalize import normalize_pt as n
+    assert n("Dia 11/12/2026") == "Dia 11 de dezembro de 2026"
+    assert n("até 15/12") == "até 15 de dezembro"
+    assert n("placar 3/2") == "placar 3/2"                       # sem contexto de data: intocado
+    assert n("US$ 3 bi") == "3 bilhões de dólares"
+    assert n("R$ 2,5 bi") == "2,5 bilhões de reais"
+    assert n("PIB +2,1%") == "PIB mais 2,1%"
+    assert n("veja https://www.g1.globo.com/a/b") == "veja g1 ponto globo ponto com"

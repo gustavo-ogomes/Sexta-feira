@@ -12,7 +12,7 @@
 
 ```
 texto da IA ─► split_sentences (1ª oração curta → começa a falar cedo; demais agrupadas até ~180 caracteres)
-            ─► normalize_pt (números, horas, R$, °C, unidades, siglas, abreviações)
+            ─► normalize_pt (horas, datas, R$/US$/€ e "mi/bi", °C, unidades, siglas, abreviações, URLs → domínio)
             ─► provedor (Kokoro; se falhar em execução, passa ao próximo da cadeia sem perder a fala)
             ─► fx.py (passa-altas · anel sutil · chorus · reverb metálica curta · normalização de pico)
             ─► pausa natural entre trechos (0,12 s após vírgula, 0,22 s após ponto)

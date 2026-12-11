@@ -39,6 +39,8 @@ CORPUS = [
               "Já está no meu cérebro. Veja como ficou o meu mapa neural."),
     ("notícia", "Primeiro, em ciência: missão lunar tripulada conclui primeira etapa com sucesso. "
                 "A cápsula entrou na órbita lunar após três dias de viagem. Publicado por Agência Espacial há 2 horas."),
+    ("economia", "O PIB cresceu +2,1% e o governo anunciou US$ 3 bi em investimentos até 15/12. "
+                 "A decisão saiu em 10/12/2026, segundo g1 ponto globo ponto com."),
     ("confirmação", "Para fechar o Chrome preciso da sua autorização. Diga confirmo ou cancela."),
 ]
 
