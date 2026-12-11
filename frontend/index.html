@@ -71,7 +71,8 @@
 
 <!-- Painel direito: conversa -->
 <section class="panel right" id="panel-chat" aria-label="Conversa">
-  <h3>Conversa <button class="link" id="btn-memory" title="Memória, histórico e auditoria">memória</button></h3>
+  <h3>Conversa <button class="link" id="btn-memory" title="Memória, histórico e auditoria">memória</button>
+    <button class="link" id="btn-skills" title="Habilidades que ela aprendeu">habilidades</button></h3>
   <div class="messages" id="messages"></div>
 </section>
 
@@ -103,6 +104,7 @@
   </form>
   <button class="round stop" id="btn-stop" title="Parar tudo (Esc)">■</button>
   <button class="round news-btn" id="btn-news" title="Notícias">◎</button>
+  <button class="round brain-btn" id="btn-brain" title="Mapa neural (cérebro)">⌬</button>
   <div class="hint" id="hint"></div>
 </footer>
 
@@ -159,6 +161,42 @@
   <button class="btn" id="sys-save" title="Grava só estes dois ajustes em data/ui_overrides.json">salvar como padrão</button>
   <div id="sys-body"></div>
   <div class="drawer-actions"><button class="btn" id="sys-refresh">atualizar</button></div>
+</aside>
+
+<!-- Mapa neural -->
+<section class="brain" id="brain" hidden aria-label="Mapa neural">
+  <canvas id="brain-canvas"></canvas>
+  <header class="brain-head">
+    <div><h2>MAPA NEURAL</h2><small id="brain-counts">carregando…</small></div>
+    <div class="brain-actions">
+      <button class="btn" id="brain-skills">habilidades</button>
+      <button class="btn" id="brain-study" title="Pesquisar e aprender agora (precisa de IA e internet)">estudar agora</button>
+      <button class="link" id="brain-close">fechar</button>
+    </div>
+  </header>
+  <div class="brain-banner" id="brain-banner" hidden></div>
+  <aside class="brain-info" id="brain-info" hidden></aside>
+  <div class="brain-legend"><span><i class="k-core"></i>núcleo</span><span><i class="k-skill"></i>habilidade</span>
+    <span><i class="k-tag"></i>tema</span><span><i class="k-note"></i>nota</span><span><i class="k-new"></i>nova</span>
+    <em>arraste para girar · role para aproximar · clique num neurônio</em></div>
+</section>
+
+<!-- Habilidades -->
+<aside class="drawer wide" id="skdrawer" hidden>
+  <div class="drawer-head">
+    <h2>Habilidades</h2>
+    <button class="link" id="sk-close">fechar</button>
+  </div>
+  <p class="muted">O que a Sexta aprendeu sozinha, estudando na internet. Cada habilidade é uma nota no cérebro
+    (<code id="sk-path">data/cerebro</code>), que você pode abrir no Obsidian. Habilidades <b>novas</b> já são usadas,
+    mas qualquer ação sugerida por elas pede sua confirmação até você aprová-las.</p>
+  <div class="sk-study" id="sk-study"></div>
+  <div class="drawer-actions">
+    <button class="btn" id="sk-study-now">estudar agora</button>
+    <button class="btn" id="sk-map">ver mapa neural</button>
+  </div>
+  <div class="sk-filter"><input id="sk-q" placeholder="filtrar habilidades…" autocomplete="off"></div>
+  <ul class="sk-list" id="sk-list"></ul>
 </aside>
 
 <audio id="tts-audio" hidden></audio>

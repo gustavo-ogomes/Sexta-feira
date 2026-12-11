@@ -2,6 +2,7 @@
 import { CoreScene, THEMES } from "./core.js";
 import { Link } from "./ws.js";
 import { NewsBoard } from "./news.js";
+import { BrainMap } from "./brain.js";
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -14,7 +15,8 @@ const TOOL_LABEL = { open_app: "Abrir aplicativo", close_app: "Fechar aplicativo
   find_files: "Buscar arquivos", read_file: "Ler arquivo", file_info: "Informações do arquivo", create_folder: "Criar pasta", write_text_file: "Salvar arquivo",
   move_file: "Mover arquivo", delete_file: "Excluir arquivo", plan_organize_folder: "Planejar organização", apply_organize_plan: "Organizar pasta",
   web_search: "Pesquisa na web", read_webpage: "Ler página", wikipedia: "Wikipédia", get_news: "Notícias", play_music: "Tocar música", set_reminder: "Lembrete", list_reminders: "Lembretes", cancel_reminder: "Cancelar lembrete", weather: "Previsão do tempo", window_control: "Janelas", daily_briefing: "Resumo do dia", screenshot: "Captura de tela",
-  spotify_connect: "Conectar Spotify", memory_save: "Guardar memória", memory_search: "Buscar memória", memory_forget: "Apagar memória", ui_mode: "Interface" };
+  spotify_connect: "Conectar Spotify", memory_save: "Guardar memória", memory_search: "Buscar memória", memory_forget: "Apagar memória", ui_mode: "Interface",
+  vault_search: "Busca nas notas", vault_read: "Ler nota", list_skills: "Habilidades", show_brain_map: "Mapa neural", study_now: "Estudar" };
 
 const scene = new CoreScene($("#scene"));
 window.__core = scene;   // depuração/testes visuais
@@ -113,6 +115,7 @@ function cardFor(display) {
       `<div class="row"><span>lembretes de hoje</span></div>` + (display.reminders?.length ? display.reminders.map((r) => `<div class="row"><b>${esc(r.texto)}</b><span>${esc(r.quando)}</span></div>`).join("") : `<div class="row"><b>nenhum</b></div>`) +
       (display.news?.length ? `<div class="row"><span>manchetes</span></div>` + display.news.map((n) => `<div><a href="#" data-url="${esc(n.link)}">${esc(n.title)}</a> <span class="muted">· ${esc(n.source)}</span></div>`).join("") : "");
   }
+  if (k === "notes") return (display.results || []).slice(0, 6).map((r) => `<div class="row"><b>${esc(r.title)}</b><span>${esc(r.heading || r.root)}</span></div><div class="muted small">${esc(r.snippet)}</div>`).join("");
   if (k === "reminders") return (display.reminders || []).map((r) => `<div class="row"><b>${esc(r.texto)}</b><span>${esc(r.quando)} · ${esc(r.id)}</span></div>`).join("");
   return "";
 }
@@ -176,7 +179,7 @@ const news = new NewsBoard($("#news"), {
 $("#news-refresh").onclick = () => link.send("ui.news", { categories: news.selectedCategories() });
 $("#news-close").onclick = () => setLayout("conversation");
 $("#btn-news").onclick = () => { setLayout("news"); link.send("ui.news", {}); };
-link.on("ui.layout", (d) => setLayout(d.mode === "news" ? "news" : "conversation"));
+link.on("ui.layout", (d) => { if (d.mode === "brain") openBrain(d.highlight || []); else { closeBrain(); setLayout(d.mode === "news" ? "news" : "conversation"); } });
 link.on("news.progress", (d) => { if (d.stage === "start") news.start(d.feeds); else news.feed(d); });
 link.on("news.item", (d) => news.upsert(d));
 link.on("news.update", (d) => news.update(d));
@@ -355,6 +358,106 @@ $("#btn-stop").onclick = () => { stopAudio(); link.send("ui.stop"); };
 $("#chip-mic").onclick = () => link.send("ui.mic", { enabled: !ui.voice.mic });
 document.querySelectorAll("[data-win]").forEach((b) => b.onclick = () => link.send("ui.window", { mode: b.dataset.win }));
 addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { if (!$("#confirm").hidden) answerConfirm(false); else if (!$("#drawer").hidden) $("#drawer").hidden = true; else if (!$("#sysdrawer").hidden) $("#sysdrawer").hidden = true; else { stopAudio(); link.send("ui.stop"); } }
+  if (e.key === "Escape") { if (!$("#confirm").hidden) answerConfirm(false); else if (!$("#drawer").hidden) $("#drawer").hidden = true; else if (!$("#sysdrawer").hidden) $("#sysdrawer").hidden = true; else if (!$("#skdrawer").hidden) $("#skdrawer").hidden = true; else if (!brainEl.hidden) closeBrain(); else { stopAudio(); link.send("ui.stop"); } }
   if (e.key === "/" && document.activeElement !== $("#input")) { e.preventDefault(); $("#input").focus(); }
+});
+
+// ------------------------------------------------------------------ cérebro: mapa neural e habilidades
+const brainEl = $("#brain");
+const brain = new BrainMap($("#brain-canvas"), { onSelect: (n) => showNeuron(n) });
+let skillsCache = [];
+function themeRGB() { return THEMES[document.body.dataset.theme] || THEMES.ciano; }
+function openBrain(highlight = []) {
+  brainEl.hidden = false; brain.setColor(themeRGB());
+  $("#brain-counts").textContent = "sincronizando cérebro…"; $("#brain-info").hidden = true;
+  brainEl.dataset.highlight = JSON.stringify(highlight);
+  link.send("ui.brain.graph", { highlight }); link.send("ui.skills.list"); brain.start();
+}
+function closeBrain() { if (brainEl.hidden) return; brainEl.hidden = true; brain.stop(); }
+link.on("brain.graph", (g) => {
+  brain.load(g);
+  const c = g.counts || {};
+  $("#brain-counts").textContent = `${c.skills || 0} habilidade(s) · ${c.brain || 0} nota(s) no cérebro` + (c.vault ? ` · ${c.vault} do seu cofre` : "") + ` · ${g.edges.length} sinapses`;
+  const fresh = g.nodes.filter((n) => n.new);
+  const ban = $("#brain-banner"); ban.hidden = !fresh.length;
+  if (fresh.length) { ban.style.animation = "none"; void ban.offsetWidth; ban.style.animation = ""; ban.textContent = fresh.length === 1 ? `Nova habilidade assimilada · ${fresh[0].label}` : `${fresh.length} novas habilidades assimiladas`; }
+});
+function showNeuron(n) {
+  const box = $("#brain-info");
+  if (!n) { box.hidden = true; return; }
+  const kinds = { core: "núcleo", skill: "habilidade", tag: "tema", note: "nota do cérebro", map: "índice", vault: "nota do seu cofre" };
+  const sk = n.skill_id && skillsCache.find((s) => s.id === n.skill_id);
+  let html = `<div class="kind">${kinds[n.kind] || n.kind}${n.status ? " · " + esc(n.status) : ""}</div><h4>${esc(n.label)}</h4>`;
+  if (n.kind === "core") html += `<p>Centro do cérebro. ${brain.nodes.length - 1} neurônios conectados.</p>`;
+  if (sk) html += `<p>${esc(sk.resumo)}</p><b>Passos</b><ol>${sk.passos.map((p) => `<li>${esc(p)}</li>`).join("")}</ol><p class="muted small">usada ${sk.usos}× · v${sk.versao}</p>`;
+  else if (n.summary) html += `<p>${esc(n.summary)}</p>`;
+  html += `<p class="muted small">${n.nb ? n.nb.length : n.degree} conexão(ões)${n.nb && n.nb.length ? ": " + n.nb.slice(0, 8).map((m) => esc(m.label)).join(", ") : ""}</p>`;
+  if (n.kind === "skill") html += `<button class="btn" data-open-skill="${esc(n.skill_id)}">abrir na aba habilidades</button>`;
+  box.innerHTML = html; box.hidden = false;
+}
+$("#brain-info").addEventListener("click", (e) => { const b = e.target.closest("[data-open-skill]"); if (b) openSkills(b.dataset.openSkill); });
+$("#brain-close").onclick = closeBrain;
+$("#btn-brain").onclick = () => openBrain([]);
+$("#brain-skills").onclick = () => openSkills();
+$("#brain-study").onclick = () => { link.send("ui.study.now"); $("#brain-study").disabled = true; };
+
+function openSkills(focusId) { $("#skdrawer").hidden = false; $("#skdrawer").dataset.focus = focusId || ""; link.send("ui.skills.list"); }
+$("#btn-skills").onclick = () => openSkills();
+$("#sk-close").onclick = () => { $("#skdrawer").hidden = true; };
+$("#sk-map").onclick = () => { $("#skdrawer").hidden = true; openBrain([]); };
+$("#sk-study-now").onclick = () => { link.send("ui.study.now"); $("#sk-study-now").disabled = true; };
+$("#sk-q").oninput = () => renderSkills();
+link.on("skills.open", () => openSkills());
+const fmtDate = (iso) => { if (!iso) return "—"; const d = new Date(iso); return isNaN(d) ? iso : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }) + " " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); };
+link.on("skills.list", (d) => {
+  skillsCache = d.skills || [];
+  $("#sk-path").textContent = d.brain_path || "data/cerebro";
+  const st = d.study || {};
+  const last = st.last_session ? new Date(st.last_session * 1000).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "nunca";
+  $("#sk-study").innerHTML = st.running ? `<span class="run">● Estudando agora…</span>` :
+    `Estudo autônomo: <b>${st.enabled ? "ligado" : "desligado"}</b> · janela <b>${esc(st.window)}</b> (com o PC ligado e ocioso) · última sessão <b>${esc(last)}</b> · lacunas anotadas <b>${st.gaps || 0}</b>`;
+  $("#sk-study-now").disabled = !!st.running; $("#brain-study").disabled = !!st.running;
+  renderSkills();
+});
+function renderSkills() {
+  const q = $("#sk-q").value.trim().toLowerCase();
+  const list = skillsCache.filter((s) => !q || (s.nome + " " + s.resumo + " " + s.tags.join(" ")).toLowerCase().includes(q));
+  const focus = $("#skdrawer").dataset.focus;
+  $("#sk-list").innerHTML = list.length ? list.map((s) => `
+    <li class="${esc(s.status)}" data-id="${esc(s.id)}">
+      <div class="top"><h4>${esc(s.nome)}</h4><span class="badge">${s.status === "nova" ? "nova · revisar" : esc(s.status)}</span></div>
+      <p>${esc(s.resumo)}</p>
+      <div class="meta">${esc(s.origem)} · aprendida ${esc(fmtDate(s.aprendida))} · usada ${s.usos}× · v${s.versao} · ${s.tags.map((t) => "#" + esc(t)).join(" ")}</div>
+      <details ${s.id === focus ? "open" : ""}><summary>como ela aplica</summary>
+        ${s.quando_usar ? `<p><b>Quando usar:</b> ${esc(s.quando_usar)}</p>` : ""}
+        <ol>${s.passos.map((p) => `<li>${esc(p)}</li>`).join("")}</ol>
+        ${s.conhecimento.length ? `<b>Conhecimento</b><ul class="k">${s.conhecimento.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>` : ""}
+        ${s.ferramentas.length ? `<p><b>Ferramentas:</b> ${s.ferramentas.map(esc).join(", ")}</p>` : ""}
+        ${s.fontes.length ? `<p><b>Fontes (não verificadas):</b><br>${s.fontes.map((u) => `<a href="#" data-url="${esc(u)}">${esc(u.replace(/^https?:\/\//, "").slice(0, 70))}</a>`).join("<br>")}</p>` : ""}
+      </details>
+      <div class="acts">
+        ${s.status !== "aprovada" ? `<button class="btn primary" data-st="aprovada">aprovar</button>` : ""}
+        ${s.status !== "desativada" ? `<button class="btn" data-st="desativada">desativar</button>` : ""}
+        <button class="btn" data-map="1">ver no mapa</button>
+      </div>
+    </li>`).join("") : `<li class="sk-empty">${skillsCache.length ? "Nenhuma habilidade com esse filtro." : "Ainda não aprendi nenhuma habilidade. Deixe o PC ligado à noite (com o Ollama) ou peça: “estude sobre …”."}</li>`;
+  if (focus) $(`#sk-list li[data-id="${CSS.escape(focus)}"]`)?.scrollIntoView({ block: "center" });
+}
+$("#sk-list").addEventListener("click", (e) => {
+  const li = e.target.closest("li[data-id]"); if (!li) return;
+  const a = e.target.closest("a[data-url]");
+  if (a) { e.preventDefault(); link.send("ui.open_url", { url: a.dataset.url }); return; }
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.st) link.send("ui.skills.status", { id: li.dataset.id, status: b.dataset.st });
+  if (b.dataset.map) { $("#skdrawer").hidden = true; openBrain([li.dataset.id]); }
+});
+link.on("learning.started", (d) => { logActivity("learn", `Estudando: ${(d.topics || []).join(", ") || "—"}`, "run"); $("#sk-study-now").disabled = $("#brain-study").disabled = true; });
+link.on("learning.progress", (d) => logActivity("learn", `Estudando “${d.topic}” · ${d.step}`, "run"));
+link.on("learning.skill", (d) => logActivity("sk" + d.id, `${d.new ? "Aprendi" : "Atualizei"}: ${d.nome}`, "ok"));
+link.on("learning.status", (d) => logActivity("learn", d.text, "fail"));
+link.on("learning.finished", (d) => {
+  logActivity("learn", `Estudo concluído: ${(d.learned || []).length} habilidade(s)`, "ok");
+  $("#sk-study-now").disabled = $("#brain-study").disabled = false;
+  if (!$("#skdrawer").hidden) link.send("ui.skills.list");
+  if (!brainEl.hidden) link.send("ui.brain.graph", { highlight: (d.learned || []).map((l) => l.id) });
 });

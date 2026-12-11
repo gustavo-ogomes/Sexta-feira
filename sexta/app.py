@@ -100,6 +100,7 @@ class SextaApp:
         self.orch = Orchestrator(s, self.bus, self.state, self.memory, self.agent, self.speaker, self.permissions,
                                  self.persona, self.services)
         self.bus.subscribe("reminder.due", self._on_reminder)
+        self.bus.subscribe("learning.finished", self._on_learned)
         learner = self.services["learner"]
         learner.last_interaction = lambda: self.orch.last_interaction
         self.orch.learner = learner
@@ -201,6 +202,20 @@ class SextaApp:
         late = " (atrasado: o computador estava desligado)" if r.get("late_seconds", 0) > 120 else ""
         await self.bus.publish("window.mode", {"mode": "show"})
         await self.orch.say(f"Lembrete, {self.persona.title}: {r['text']}.{late}", kind="reminder")
+        await self.orch.after_reply("text")
+
+    async def _on_learned(self, topic: str, d: dict) -> None:
+        """Estudo terminou com o usuário presente (ex.: "estude sobre X"): conta na hora e mostra o mapa.
+        Em espera (madrugada), o anúncio fica para quando ele chamar."""
+        learned = [x for x in d.get("learned", []) if x.get("id")]
+        if not learned or self.state.state in (S.STANDBY, S.BOOTING) or self.orch.busy():
+            return
+        names = [x["nome"] for x in learned]
+        self.orch.learner.mark_announced()
+        await self.bus.publish("ui.layout", {"mode": "brain", "highlight": [x["id"] for x in learned]})
+        what = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " e " + names[-1]
+        await self.orch.say(f"Terminei de estudar, {self.persona.title}. Aprendi: {what}. Já está no meu mapa neural.",
+                            kind="learned")
         await self.orch.after_reply("text")
 
     async def publish_voice_status(self) -> None:

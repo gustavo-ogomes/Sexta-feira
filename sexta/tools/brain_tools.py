@@ -68,7 +68,7 @@ class ListSkills(Tool):
     async def run(self, args: NoArgs, ctx: ToolContext) -> ToolResult:
         store = _svc(ctx, "skills")
         skills = await asyncio.to_thread(store.all)
-        await ctx.bus.publish("ui.skills.open", {})
+        await ctx.bus.publish("skills.open", {})
         if not skills:
             return ToolResult(True, "Ainda não aprendi nenhuma habilidade.", {"skills": []})
         return ToolResult(True, f"Tenho {len(skills)} habilidade(s).",
