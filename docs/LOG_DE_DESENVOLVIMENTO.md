@@ -41,4 +41,6 @@
 - Histórico de conversas na gaveta Memória: listar, abrir (somente leitura) e apagar conversa a conversa.
 - Ícone próprio desenhado em código (bandeja e atalho); `scripts/create_shortcut.py` cria atalho no Menu Iniciar
   (não sobrescreve atalho existente).
-- 56 testes automatizados passando.
+- Correção: "feche o aplicativo que está aberto" mirava a própria janela do assistente; agora usa a janela de app
+  mais à frente que não é o assistente (processo próprio excluído por PID).
+- 57 testes automatizados passando.

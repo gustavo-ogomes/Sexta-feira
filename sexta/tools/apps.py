@@ -183,6 +183,8 @@ def _match_processes(spoken: str) -> list:
         except winapi.NotSupported:
             return []
         for w in wins:
+            if w["pid"] == os.getpid():
+                continue
             try:
                 p = psutil.Process(w["pid"])
                 if (p.name() or "").lower() not in PROTECTED_PROCESSES:
@@ -193,7 +195,7 @@ def _match_processes(spoken: str) -> list:
     procs = []
     for p in psutil.process_iter(["pid", "name"]):
         pname = (p.info.get("name") or "").lower()
-        if not pname or pname in PROTECTED_PROCESSES:
+        if not pname or pname in PROTECTED_PROCESSES or p.info["pid"] == os.getpid():
             continue
         if pname in names or (not names and norm(pname.removesuffix(".exe")) == q.replace(" ", "")):
             procs.append(p)

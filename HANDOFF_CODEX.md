@@ -37,7 +37,7 @@ frontend/                 index.html, css/main.css, js/{app,core,news,ws}.js
 
 ## 5. Como executar
 Windows: `scripts\install_windows.bat` e depois `scripts\run_windows.bat` (ou `python -m sexta`).
-Desenvolvimento em qualquer SO: `python -m sexta --browser --no-voice`. Testes: `python -m pytest` (56 passando).
+Desenvolvimento em qualquer SO: `python -m sexta --browser --no-voice`. Testes: `python -m pytest` (57 passando).
 Diagnóstico: `python scripts/doctor.py`. Painel ⚙ "Sistema" na interface mostra o estado de cada componente.
 Painel de notícias offline: `python scripts/fixture_feeds.py` + `config/user.toml` apontando os feeds para
 `http://127.0.0.1:8790/<categoria>.xml` (categorias: internacional, nacional, tecnologia, ia, ciencia, economia).
