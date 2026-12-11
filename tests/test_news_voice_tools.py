@@ -118,3 +118,28 @@ def test_persona_greeting():
     assert offer and "notícias" in text and "senhor" in text
     text, offer = p.greeting(dt.datetime(2026, 12, 11, 2, 0), 10, True)
     assert not offer and "Estou aqui" in text
+
+
+async def test_speaker_falls_back_on_failure(settings, bus):
+    from sexta.tts.providers import NullTTS, TTSProvider
+    from sexta.tts.speaker import Speaker
+
+    class Broken(TTSProvider):
+        name = "broken"
+
+        def synthesize(self, text):
+            raise RuntimeError("motor quebrado")
+
+    class Tone(TTSProvider):
+        name = "tone"
+
+        def synthesize(self, text):
+            return (np.sin(np.arange(2205) / 3) * 0.3).astype(np.float32), 22050
+
+    sp = Speaker(settings, bus)
+    sp.chain = [Broken(), Tone(), NullTTS()]
+    sp.provider = sp.chain[0]
+    events = []
+    bus.subscribe("*", lambda t, d: events.append(t))
+    assert await sp.say("olá")
+    assert sp.provider.name == "tone" and "speech.error" in events and "speech.start" in events

@@ -18,7 +18,7 @@ import numpy as np
 from ..config import Settings
 from ..core.events import EventBus
 from .fx import apply_fx, envelope
-from .providers import NullTTS, TTSProvider, select_provider
+from .providers import NullTTS, TTSProvider, provider_chain
 
 log = logging.getLogger(__name__)
 
@@ -37,7 +37,9 @@ class Speaker:
     def __init__(self, settings: Settings, bus: EventBus, provider: TTSProvider | None = None) -> None:
         self.settings = settings
         self.bus = bus
-        self.provider = provider or select_provider(settings)
+        self.chain = [provider] if provider else provider_chain(settings)
+        self.provider = self.chain[0]
+        log.info("Voz: %s", self.provider.name)
         self._sd = None
         self.sink = "ui"
         try:
@@ -77,12 +79,22 @@ class Speaker:
             if not self.enabled:
                 await self.bus.publish("speech.text", {"text": text})
                 return True
-            try:
-                raw, sr = await asyncio.to_thread(self.provider.synthesize, text)
-            except Exception as e:  # noqa: BLE001
-                log.exception("Falha na síntese de voz")
-                await self.bus.publish("speech.error", {"error": str(e)})
-                return True
+            while True:
+                try:
+                    raw, sr = await asyncio.to_thread(self.provider.synthesize, text)
+                    break
+                except Exception as e:  # noqa: BLE001 — troca para o próximo provedor da cadeia
+                    log.exception("Falha na síntese de voz (%s)", self.provider.name)
+                    await self.bus.publish("speech.error", {"provider": self.provider.name, "error": str(e)})
+                    idx = self.chain.index(self.provider) if self.provider in self.chain else -1
+                    if idx < 0 or idx + 1 >= len(self.chain):
+                        await self.bus.publish("speech.text", {"text": text})
+                        return True
+                    self.provider = self.chain[idx + 1]
+                    await self.bus.publish("voice.tts", self.status())
+                    if not self.enabled:
+                        await self.bus.publish("speech.text", {"text": text})
+                        return True
             if self._stop.is_set() or raw.size == 0:
                 return not self._stop.is_set()
             audio = await asyncio.to_thread(apply_fx, raw, sr, self.settings.tts.fx, self.settings.tts.volume)

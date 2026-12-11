@@ -52,7 +52,8 @@ body:not(.booting) #boot { opacity: 0; visibility: hidden; }
 .brand-glyph::after { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: var(--ice); box-shadow: 0 0 10px var(--accent); }
 .brand-name { font: 700 18px var(--f-title); letter-spacing: .32em; color: var(--ice); }
 .brand-sub { font: 400 10px var(--f-mono); color: var(--muted); letter-spacing: .08em; }
-.chips { display: flex; gap: 8px; flex: 1; }
+.chips { display: flex; gap: 8px; }
+.drag { flex: 1; align-self: stretch; }
 .chip { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 11px; border: 1px solid var(--line); border-radius: 13px; background: rgba(3,10,18,.5); font: 600 10.5px var(--f-title); letter-spacing: .18em; color: var(--muted); white-space: nowrap; }
 .chip i { width: 7px; height: 7px; border-radius: 50%; background: #2b3b47; box-shadow: none; transition: .3s; }
 .chip.on { color: var(--text); border-color: var(--line-2); } .chip.on i { background: var(--mint); box-shadow: 0 0 8px var(--mint); }

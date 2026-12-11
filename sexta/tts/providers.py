@@ -101,6 +101,65 @@ class SapiTTS(TTSProvider):
         return pcm, 22050
 
 
+class WinRTTTS(TTSProvider):
+    """Windows.Media.SpeechSynthesis (WinRT) — enxerga também as vozes "OneCore" (ex.: Maria pt-BR em Windows
+    em inglês com pacote de idioma), que o SAPI 5 não vê. Requer os pacotes pywinrt (MIT)."""
+
+    name = "winrt"
+
+    def __init__(self, voice_hint: str = "", rate: float = 1.0, language: str = "pt-BR") -> None:
+        self.voice_hint = voice_hint
+        self.rate = rate
+        self.language = language.lower()
+
+    def available(self) -> bool:
+        if sys.platform != "win32":
+            return False
+        try:
+            from winrt.windows.media.speechsynthesis import SpeechSynthesizer
+        except ImportError:
+            return False
+        try:
+            return any(v.language.lower() == self.language for v in SpeechSynthesizer.all_voices)
+        except Exception:  # noqa: BLE001
+            return False
+
+    def synthesize(self, text: str) -> tuple[np.ndarray, int]:
+        import asyncio
+        import io
+        import wave
+
+        from winrt.windows.media.speechsynthesis import SpeechSynthesizer
+        from winrt.windows.storage.streams import DataReader
+
+        async def run() -> bytes:
+            synth = SpeechSynthesizer()
+            voices = list(SpeechSynthesizer.all_voices)
+            pick = next((v for v in voices if self.voice_hint and self.voice_hint.lower() in v.display_name.lower()),
+                        None) or next((v for v in voices if v.language.lower() == self.language), None)
+            if pick is not None:
+                synth.voice = pick
+            try:
+                synth.options.speaking_rate = max(0.5, min(3.0, self.rate))
+            except Exception:  # noqa: BLE001 — versões antigas do Windows
+                pass
+            stream = await synth.synthesize_text_to_stream_async(text)
+            size = stream.size
+            reader = DataReader(stream.get_input_stream_at(0))
+            await reader.load_async(size)
+            return bytes(memoryview(reader.read_buffer(size)))
+
+        data = asyncio.run(run())
+        with wave.open(io.BytesIO(data)) as w:
+            sr, width, ch = w.getframerate(), w.getsampwidth(), w.getnchannels()
+            frames = w.readframes(w.getnframes())
+        pcm = np.frombuffer(frames, dtype=np.int16 if width == 2 else np.int8).astype(np.float32)
+        pcm /= 32768.0 if width == 2 else 128.0
+        if ch > 1:
+            pcm = pcm.reshape(-1, ch).mean(axis=1)
+        return pcm, sr
+
+
 class PiperTTS(TTSProvider):
     """Piper (local, neural). Requer `pip install piper-tts` (GPL-3.0) e um modelo .onnx + .onnx.json."""
 
@@ -194,6 +253,8 @@ def build_provider(name: str, settings: Settings) -> TTSProvider:
     t = settings.tts
     if name == "sapi":
         return SapiTTS(t.voice if t.provider == "sapi" else "", t.rate)
+    if name == "winrt":
+        return WinRTTTS(t.voice if t.provider == "winrt" else "", t.rate, settings.assistant.language)
     if name == "piper":
         return PiperTTS(settings.path(t.voice or "data/models/piper/pt_BR-faber-medium.onnx"))
     if name == "kokoro":
@@ -201,6 +262,23 @@ def build_provider(name: str, settings: Settings) -> TTSProvider:
     if name == "elevenlabs":
         return ElevenLabsTTS(t.elevenlabs_enabled, secret("ELEVENLABS_VOICE_ID"))
     return NullTTS()
+
+
+def provider_chain(settings: Settings) -> list[TTSProvider]:
+    """Provedores disponíveis, na ordem de preferência (sempre termina em NullTTS)."""
+    order = [settings.tts.provider] + [n for n in settings.tts.fallback if n != settings.tts.provider]
+    out: list[TTSProvider] = []
+    for name in order:
+        if name == "null":
+            continue
+        p = build_provider(name, settings)
+        try:
+            if p.available():
+                out.append(p)
+        except Exception:  # noqa: BLE001
+            log.exception("Provedor de voz %s falhou na verificação", name)
+    out.append(NullTTS())
+    return out
 
 
 def select_provider(settings: Settings) -> TTSProvider:

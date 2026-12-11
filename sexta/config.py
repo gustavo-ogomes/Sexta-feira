@@ -64,7 +64,7 @@ class FXCfg(_M):
 
 
 class TTSCfg(_M):
-    provider: str = "sapi"
+    provider: str = "winrt"
     fallback: list[str] = Field(default_factory=lambda: ["sapi", "null"])
     voice: str = ""
     rate: float = 1.0

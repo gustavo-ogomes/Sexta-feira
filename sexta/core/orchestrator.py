@@ -117,6 +117,7 @@ class Orchestrator:
             self.voice.listen_command()
         else:
             await self.set_state(S.AWAITING, "Digite um comando")
+            self._resume_wake()
             self._schedule_idle()
 
     def on_command_audio(self, audio: bytes | None) -> None:
@@ -213,7 +214,14 @@ class Orchestrator:
             self.voice.listen_command()
         else:
             await self.set_state(S.AWAITING)
+            self._resume_wake()
             self._schedule_idle()
+
+    def _resume_wake(self) -> None:
+        """Volta a escutar a palavra de ativação (ex.: depois de responder a um comando digitado)."""
+        if self.voice and self.voice.enabled:
+            self.voice.endpointer.cfg.start_timeout = 6.0
+            self.voice.listen_wake()
 
     def _schedule_idle(self, seconds: float = 45) -> None:
         if self._idle_task:
@@ -236,9 +244,7 @@ class Orchestrator:
 
     async def go_standby(self) -> None:
         await self.set_state(S.STANDBY)
-        if self.voice and self.voice.enabled:
-            self.voice.endpointer.cfg.start_timeout = 6.0
-            self.voice.listen_wake()
+        self._resume_wake()
 
     async def error(self, message: str) -> None:
         await self.set_state(S.ERROR, message)
@@ -246,6 +252,7 @@ class Orchestrator:
         await asyncio.sleep(1.2)
         await self.speaker.say(speakable(message, 200))
         await self.set_state(S.AWAITING)
+        self._resume_wake()
         self._schedule_idle()
 
     async def stop(self, silent: bool = False) -> None:
@@ -263,4 +270,5 @@ class Orchestrator:
         await self.bus.publish("stopped", {})
         if not silent:
             await self.set_state(S.AWAITING, "Interrompido")
+            self._resume_wake()
             self._schedule_idle(20)

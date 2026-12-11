@@ -249,6 +249,7 @@ link.on("state.changed", (d) => setState(d.state, d.detail));
 link.on("brain.provider", renderProvider);
 link.on("brain.error", (d) => logActivity("be" + Date.now(), `Provedor ${d.provider} falhou: ${d.error}`, "fail"));
 link.on("voice.status", renderVoice);
+link.on("voice.tts", (d) => { ui.voice.tts = d; renderVoice(ui.voice); });
 link.on("activation.armed", () => { ui.voice.armed = true; renderVoice(ui.voice); });
 link.on("audio.level", (d) => {
   if (d.source === "mic" && ui.state !== "listening") return;
