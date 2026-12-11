@@ -183,3 +183,11 @@ def test_normalize_pt():
     assert normalize_pt("São 15:30.") == "São quinze e trinta."
     assert normalize_pt("Faz 25°C") == "Faz 25 graus Celsius"
     assert normalize_pt("O Sr. Silva tem 16 GB de RAM") == "O senhor Silva tem 16 gigabytes de ram"
+
+
+def test_split_sentences_speaks_first_clause_early():
+    from sexta.tts.speaker import split_sentences
+    parts = split_sentences("Em São Paulo faz 23 °C agora, com máxima de 28 °C e 40% de chance de chuva. Leve guarda-chuva.")
+    assert parts[0] == "Em São Paulo faz 23 °C agora," and "".join(parts).replace(" ", "").endswith("guarda-chuva.")
+    assert split_sentences("Bom dia, senhor. Estou aqui.") == ["Bom dia, senhor. Estou aqui."]
+    assert split_sentences("O valor é R$ 3.499,90 hoje e amanhã será o mesmo valor de sempre, sem mudança.")[0].startswith("O valor é R$ 3.499,90 hoje")

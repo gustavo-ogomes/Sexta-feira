@@ -38,7 +38,13 @@ def split_sentences(text: str, target: int = 180) -> list[str]:
             out[-1] += " " + p
         else:
             out.append(p)
-    return out or [text]
+    out = out or [text]
+    # Latência: se a 1ª frase for longa, fala antes a primeira oração (vírgula/travessão entre 20 e 90 caracteres).
+    if len(out[0]) > 64:
+        m = re.search(r"^(.{20,90}?[,—–])\s+(?=\S)", out[0])
+        if m and len(out[0]) - m.end() > 20:
+            out[0:1] = [m.group(1), out[0][m.end():]]
+    return out
 
 
 def to_wav_bytes(audio: np.ndarray, sr: int) -> bytes:
@@ -135,6 +141,9 @@ class Speaker:
                     audio, sr = res
                     if audio.size == 0:
                         continue
+                    if i + 1 < len(chunks):    # pausa natural entre trechos (os motores cortam o silêncio final)
+                        pause = 0.12 if chunk.endswith((",", "—", "–")) else 0.22
+                        audio = np.concatenate([audio, np.zeros(int(sr * pause), dtype=audio.dtype)])
                     env = envelope(audio, sr, 30)
                     duration = len(audio) / sr
                     play = self._play_local if self.sink == "local" else self._play_ui
