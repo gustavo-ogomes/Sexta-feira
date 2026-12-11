@@ -23,6 +23,19 @@ def _n(t: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[^\w\s:/.]", " ", t)).strip()
 
 
+def _orig(text: str, part: str) -> str:
+    """Recupera o trecho 'part' (normalizado) com acentos e maiúsculas do texto original."""
+    ow = re.sub(r"[^\w\s:/.]", " ", text).split()
+    nw = _n(text).split()
+    pw = part.split()
+    if not pw or len(ow) != len(nw):
+        return part
+    for i in range(len(nw) - len(pw), -1, -1):
+        if nw[i:i + len(pw)] == pw:
+            return " ".join(ow[i:i + len(pw)])
+    return part
+
+
 _POLITE = r"^(?:(?:por favor|pfv|ei|ok|sexta feira|sexta|entao|agora|voce pode|pode|consegue|quero que voce)\s+)*"
 
 
@@ -32,9 +45,9 @@ def route(text: str) -> ToolCall | None:
 
     if m := re.match(r"(?:me )?(?:lembre|lembra|avise|avisa)(?:[- ]me)? (?:em|daqui a) (\d+) (minutos?|min|horas?)\s*(?:de |que |para )?(.*)", t):
         mins = int(m.group(1)) * (60 if m.group(2).startswith("hora") else 1)
-        return ToolCall("set_reminder", {"in_minutes": mins, "text": m.group(3) or "lembrete"})
+        return ToolCall("set_reminder", {"in_minutes": mins, "text": _orig(text, m.group(3)) or "lembrete"})
     if m := re.match(r"(?:me )?(?:lembre|lembra|avise|avisa)(?:[- ]me)? (?:as|às) (\d{1,2})(?:[:h](\d{2}))?\s*(?:de |da |do |que |para )?(.*)", t):
-        return ToolCall("set_reminder", {"at": f"{int(m.group(1)):02d}:{m.group(2) or '00'}", "text": m.group(3) or "lembrete"})
+        return ToolCall("set_reminder", {"at": f"{int(m.group(1)):02d}:{m.group(2) or '00'}", "text": _orig(text, m.group(3)) or "lembrete"})
     if m := re.match(r"(?:timer|temporizador|cronometro) (?:de )?(\d+) (minutos?|min|segundos?)", t):
         n = int(m.group(1))
         return ToolCall("set_reminder", {"in_minutes": n if m.group(2).startswith("min") else max(1, n) / 60,
@@ -42,7 +55,7 @@ def route(text: str) -> ToolCall | None:
     if re.search(r"\b(meus lembretes|lista de lembretes|quais lembretes)\b", t):
         return ToolCall("list_reminders", {})
     if m := re.search(r"\b(?:previsao do tempo|como esta o tempo|vai chover|temperatura)(?: (?:em|no|na|de|para) (.+))?$", t):
-        return ToolCall("weather", {"city": (m.group(1) or "").strip()})
+        return ToolCall("weather", {"city": _orig(text, (m.group(1) or "").strip())})
     if re.search(r"\b(que horas|que dia e hoje|data de hoje|hora atual)\b", t):
         return ToolCall("get_datetime", {})
     if m := re.search(r"\b(?:espaco|armazenamento)\b.*?\b(?:disco|unidade|drive)\s*([a-z])?\b", t):
@@ -95,7 +108,7 @@ def route(text: str) -> ToolCall | None:
     if m := re.match(r"(?:pesquise|pesquisa|pesquisar|busque|busca|buscar|procure|procura)\s+(?:sobre |por )?(.+)", t):
         return ToolCall("web_search", {"query": m.group(1)})
     if m := re.match(r"(?:lembre(?:[- ]se)?|lembra|anote|anota|guarde|guarda)\s+(?:que |de que )?(.+)", t):
-        return ToolCall("memory_save", {"content": m.group(1)})
+        return ToolCall("memory_save", {"content": _orig(text, m.group(1))})
     return None
 
 

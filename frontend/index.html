@@ -39,6 +39,7 @@
     <div class="clock-date" id="clock-date">—</div>
   </div>
   <div class="winctl">
+    <button id="btn-status" title="Sistema: diagnóstico e ajustes">⚙</button>
     <button data-win="compact" title="Modo compacto">▭</button>
     <button data-win="pin" title="Sempre visível">⌖</button>
     <button data-win="toggle_full" title="Tela cheia">⛶</button>
@@ -135,6 +136,21 @@
   </div>
   <h3>Registro de operações</h3>
   <ul class="audit-list" id="audit-list"></ul>
+</aside>
+
+<!-- Sistema -->
+<aside class="drawer" id="sysdrawer" hidden>
+  <div class="drawer-head">
+    <h2>Sistema</h2>
+    <button class="link" id="sys-close">fechar</button>
+  </div>
+  <p class="muted">Diagnóstico ao vivo. Os ajustes abaixo valem só para esta sessão; para torná-los permanentes, edite
+    <code>config/user.toml</code>.</p>
+  <h3>Ajustes da sessão</h3>
+  <label class="toggle"><input type="checkbox" id="set-speech"> Responder falando</label>
+  <label class="toggle"><input type="checkbox" id="set-barge"> Interromper a fala ao ouvir o nome (melhor com fone)</label>
+  <div id="sys-body"></div>
+  <div class="drawer-actions"><button class="btn" id="sys-refresh">atualizar</button></div>
 </aside>
 
 <audio id="tts-audio" hidden></audio>

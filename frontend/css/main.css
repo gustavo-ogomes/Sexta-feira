@@ -218,6 +218,11 @@ body.layout-news .inputbar { width: min(720px, calc(100vw - 80px)); }
 .mem-list li button { border: 0; background: none; color: var(--red); opacity: .7; }
 .audit-list li { font: 400 10.5px var(--f-mono); color: var(--muted); border-bottom: 1px solid rgba(140,220,255,.06); padding: 4px 0; }
 .audit-list li b { color: var(--text); font-weight: 400; } .audit-list li .denied { color: var(--red); } .audit-list li .ok { color: var(--mint); }
+.srow { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid rgba(120,200,255,.06); font-size: 12px; }
+.srow b { font-weight: 400; color: var(--muted); flex: 0 0 auto; } .srow span { margin-left: auto; color: var(--text); text-align: right; font: 400 11px var(--f-mono); overflow-wrap: anywhere; }
+.dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 7px; background: var(--muted); } .dot.ok { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); } .dot.off { background: #ff6b6b55; }
+.toggle { display: flex; gap: 8px; align-items: center; font-size: 13px; padding: 5px 0; cursor: pointer; } .toggle input { accent-color: var(--cyan); }
+.small { font-size: 11px; margin-top: 16px; }
 .drawer-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 @keyframes slideIn { from { transform: translateX(100%); } }
 

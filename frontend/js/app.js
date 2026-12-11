@@ -205,6 +205,30 @@ link.on("confirm.resolved", (d) => {
   logActivity("c" + d.id, d.approved ? "Autorizado" : `Não autorizado — ${d.reason}`, d.approved ? "ok" : "fail");
 });
 
+// ------------------------------------------------------------------ sistema
+function openStatus() { $("#sysdrawer").hidden = false; $("#sys-body").innerHTML = `<p class="muted">Verificando…</p>`; link.send("ui.status"); }
+$("#btn-status").onclick = openStatus;
+$("#sys-refresh").onclick = openStatus;
+$("#sys-close").onclick = () => { $("#sysdrawer").hidden = true; };
+$("#set-speech").onchange = (e) => link.send("ui.setting", { key: "speech", value: e.target.checked });
+$("#set-barge").onchange = (e) => link.send("ui.setting", { key: "barge_in", value: e.target.checked });
+link.on("status", (d) => {
+  $("#set-speech").checked = d.settings.speech; $("#set-barge").checked = d.settings.barge_in;
+  const dot = (ok) => `<i class="dot ${ok ? "ok" : "off"}"></i>`;
+  const row = (k, v, ok) => `<div class="srow">${ok === undefined ? "" : dot(ok)}<b>${esc(k)}</b><span>${esc(v)}</span></div>`;
+  const v = d.voice;
+  const ago = d.news.last_fetch ? `${Math.round((Date.now() / 1000 - d.news.last_fetch) / 60)} min atrás` : "ainda não";
+  $("#sys-body").innerHTML =
+    `<h3>Inteligência</h3>` + d.llm.map((p) => row(p.label + (p.active ? " · em uso" : ""), p.available ? (p.limited ? "sem IA (regras)" : "disponível") : "indisponível", p.available)).join("") +
+    `<h3>Voz</h3>` + row("Microfone", v.mic ? "ativo" : (v.error || "desligado"), v.mic) + row("Palavra de ativação", v.wake || "—", !!v.wake) +
+    row("Reconhecimento", v.stt || "—", !!v.stt) + row("Síntese", `${d.tts.provider} (${d.tts.sink})`, d.tts.enabled) +
+    row("Cadeia de vozes", d.tts.chain.join(" → ")) + row("Ativação completa feita", v.armed ? "sim" : "não — diga a frase completa", v.armed) +
+    `<h3>Serviços</h3>` + row("Spotify", d.spotify.authorized ? "conectado" : d.spotify.configured ? "não autorizado" : "não configurado", d.spotify.authorized) +
+    row("Notícias", `${d.news.items} itens · ${ago}`, d.news.items > 0) + row("Lembretes pendentes", String(d.reminders)) +
+    `<h3>Segurança</h3>` + row("Ferramentas autorizadas", String(d.tools)) + (d.roots.length ? d.roots.map((r) => row("Pasta permitida", r)).join("") : row("Pastas permitidas", "nenhuma encontrada")) +
+    `<p class="muted small">SEXTA-FEIRA ${esc(d.version)} · ${esc(d.platform)}</p>`;
+});
+
 // ------------------------------------------------------------------ memória
 $("#btn-memory").onclick = () => { $("#drawer").hidden = false; link.send("ui.memory.list"); };
 $("#drawer-close").onclick = () => { $("#drawer").hidden = true; };
@@ -298,6 +322,6 @@ $("#btn-stop").onclick = () => { stopAudio(); link.send("ui.stop"); };
 $("#chip-mic").onclick = () => link.send("ui.mic", { enabled: !ui.voice.mic });
 document.querySelectorAll("[data-win]").forEach((b) => b.onclick = () => link.send("ui.window", { mode: b.dataset.win }));
 addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { if (!$("#confirm").hidden) answerConfirm(false); else if (!$("#drawer").hidden) $("#drawer").hidden = true; else { stopAudio(); link.send("ui.stop"); } }
+  if (e.key === "Escape") { if (!$("#confirm").hidden) answerConfirm(false); else if (!$("#drawer").hidden) $("#drawer").hidden = true; else if (!$("#sysdrawer").hidden) $("#sysdrawer").hidden = true; else { stopAudio(); link.send("ui.stop"); } }
   if (e.key === "/" && document.activeElement !== $("#input")) { e.preventDefault(); $("#input").focus(); }
 });

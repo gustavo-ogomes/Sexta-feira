@@ -18,7 +18,7 @@ ElevenLabs desligado; efeitos; fala frase a frase com fallback em tempo de execu
 atalho) · 52 testes.
 
 ## Em desenvolvimento / pendente
-Validação no Windows (tudo marcado 🟡 em `docs/05`) · barge-in (opcional, validar) · painel de configurações · empacotamento (PyInstaller).
+Validação no Windows (tudo marcado 🟡 em `docs/05`) · barge-in (opcional, validar) · empacotamento (PyInstaller).
 
 ## Problemas conhecidos
 Ver `docs/05_TESTES_E_LIMITACOES.md` → "Limitações conhecidas".
@@ -27,12 +27,13 @@ Ver `docs/05_TESTES_E_LIMITACOES.md` → "Limitações conhecidas".
 Voz WinRT (vozes OneCore) como padrão; fallback de TTS em tempo de execução; wake word volta a escutar após respostas
 digitadas; lembretes/temporizadores persistentes (`set_reminder`, `list_reminders`, `cancel_reminder`) com aviso falado;
 `weather` (Open-Meteo, sem chave); leitura de PDF (pypdf opcional)/DOCX/ODT; fala sintetizada frase a frase; cartões de
-clima/lembretes na UI; barge-in opcional (`[activation] barge_in`); 52 testes.
+clima/lembretes na UI; barge-in opcional (`[activation] barge_in`); painel "Sistema" (⚙) com diagnóstico ao vivo e ajustes de
+sessão (falar/silenciar, barge-in); roteador offline preserva acentos; 52 testes.
 
 ## Próximas tarefas
 1. Validar no Windows (checklist em `HANDOFF_CODEX.md` §10).
 2. Voz definitiva (ElevenLabs/Kokoro) e nome definitivo.
-3. Validar barge-in com fone; painel de configurações na UI; PyInstaller.
+3. Validar barge-in com fone; PyInstaller; persistir ajustes do painel em `config/user.toml` (hoje só valem na sessão).
 
 ## Último commit
 Ver `git log -1` (atualizado a cada checkpoint).

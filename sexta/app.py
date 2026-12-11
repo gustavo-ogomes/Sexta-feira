@@ -255,6 +255,43 @@ class SextaApp:
                 await asyncio.to_thread(winapi.open_target, url)
         elif topic == "ui.standby":
             await o.go_standby()
+        elif topic == "ui.status":
+            await self.server.send(ws, "status", await self.status())
+        elif topic == "ui.setting":
+            # Somente ajustes de sessão, sem gravar arquivos; lista fechada de chaves.
+            key, val = str(data.get("key", "")), bool(data.get("value"))
+            if key == "barge_in":
+                self.settings.activation.barge_in = val
+            elif key == "speech":
+                self.speaker.muted = not val
+                if not val:
+                    self.speaker.stop()
+            await self.server.send(ws, "status", await self.status())
+
+    async def status(self) -> dict[str, Any]:
+        """Diagnóstico para o painel 'Sistema' (somente leitura, sem segredos)."""
+        llm = []
+        for p in self.agent.providers:
+            try:
+                ok = await asyncio.wait_for(p.available(), 4)
+            except Exception:  # noqa: BLE001
+                ok = False
+            llm.append({"name": p.name, "label": p.label, "available": ok, "limited": p.limited,
+                        "active": p is self.agent.active})
+        news = self.services["news"]
+        sp = self.services["spotify"]
+        return {
+            "version": __version__, "platform": sys.platform, "llm": llm,
+            "voice": {**self.voice_status, "armed": self.orch.armed},
+            "tts": {**self.speaker.status(), "muted": self.speaker.muted,
+                    "chain": [t.name for t in self.speaker.chain]},
+            "settings": {"barge_in": self.settings.activation.barge_in, "speech": not self.speaker.muted},
+            "spotify": {"configured": sp.configured, "authorized": sp.authorized},
+            "news": {"items": len(news.last_result), "last_fetch": news.last_fetch},
+            "reminders": len(self.services["reminders"].all()),
+            "roots": [str(r) for r in self.services["paths"].roots],
+            "tools": len(self.registry.describe()),
+        }
 
     async def set_mic(self, enabled: bool) -> None:
         v = self.orch.voice

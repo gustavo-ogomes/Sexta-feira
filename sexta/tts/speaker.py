@@ -71,6 +71,7 @@ class Speaker:
         self._stop = asyncio.Event()
         self._lock = asyncio.Lock()
         self.speaking = False
+        self.muted = False              # ajuste de sessão: mostra o texto em vez de falar
 
     @property
     def enabled(self) -> bool:
@@ -116,7 +117,7 @@ class Speaker:
             return True
         async with self._lock:
             self._stop.clear()
-            if not self.enabled:
+            if not self.enabled or self.muted:
                 await self.bus.publish("speech.text", {"text": text})
                 return True
             chunks = split_sentences(text)

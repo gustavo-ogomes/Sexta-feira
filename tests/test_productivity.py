@@ -10,7 +10,7 @@ def test_offline_reminder_routes():
     c = route("me lembre em 10 minutos de tirar o café")
     assert c.name == "set_reminder" and c.arguments["in_minutes"] == 10
     c = route("lembre-me às 15:30 da reunião")
-    assert c.name == "set_reminder" and c.arguments["at"] == "15:30" and c.arguments["text"] == "reuniao"
+    assert c.name == "set_reminder" and c.arguments["at"] == "15:30" and c.arguments["text"] == "reunião"
     assert route("quais são meus lembretes").name == "list_reminders"
     assert route("Lembre-se que eu prefiro café sem açúcar").name == "memory_save"
 
