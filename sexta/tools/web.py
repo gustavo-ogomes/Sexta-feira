@@ -1,0 +1,106 @@
+"""Ferramentas de pesquisa, leitura de páginas e notícias. Todo conteúdo externo é marcado como não confiável."""
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import Field
+
+from ..news.aggregator import CATEGORY_LABELS
+from ..web.search import SearchUnavailable
+from .base import Args, RiskLevel, Tool, ToolContext, ToolResult
+
+
+class SearchArgs(Args):
+    query: str = Field(..., min_length=2, max_length=300)
+    kind: Literal["web", "news"] = "web"
+    max_results: int = Field(6, ge=1, le=10)
+
+
+class WebSearchTool(Tool):
+    name = "web_search"
+    description = ("Pesquisa informações atuais na internet. Use para fatos recentes, preços, eventos, ou quando "
+                   "não tiver certeza. kind='news' busca notícias com data.")
+    Args = SearchArgs
+
+    async def run(self, args: SearchArgs, ctx: ToolContext) -> ToolResult:
+        await ctx.bus.publish("activity", {"kind": "searching", "text": f"Pesquisando: {args.query}"})
+        try:
+            results = await ctx.services["web"].search(args.query, args.max_results, news=args.kind == "news")
+        except SearchUnavailable as e:
+            return ToolResult(False, str(e))
+        if not results:
+            return ToolResult(True, "A busca não retornou resultados.", {"results": []})
+        return ToolResult(True, f"{len(results)} resultado(s) para '{args.query}'.", {"results": results},
+                          display={"kind": "search", "query": args.query, "results": results}, untrusted=True)
+
+
+class UrlArgs(Args):
+    url: str = Field(..., max_length=2000)
+
+
+class ReadWebpage(Tool):
+    name = "read_webpage"
+    description = "Lê o texto principal de uma página da web (para resumir ou verificar uma fonte)."
+    Args = UrlArgs
+
+    async def run(self, args: UrlArgs, ctx: ToolContext) -> ToolResult:
+        try:
+            page = await ctx.services["web"].fetch_text(args.url)
+        except (ValueError, OSError) as e:
+            return ToolResult(False, f"Não consegui ler a página: {e}")
+        except Exception as e:  # noqa: BLE001 — erros de rede variados
+            return ToolResult(False, f"Falha de rede ao ler a página: {e}")
+        return ToolResult(True, f"Página lida: {page['title'][:100]}", page, untrusted=True)
+
+
+class WikiArgs(Args):
+    query: str = Field(..., min_length=2, max_length=200)
+
+
+class Wikipedia(Tool):
+    name = "wikipedia"
+    description = "Resumo de um verbete da Wikipédia em português (conhecimento geral, não notícias)."
+    Args = WikiArgs
+
+    async def run(self, args: WikiArgs, ctx: ToolContext) -> ToolResult:
+        try:
+            page = await ctx.services["web"].wikipedia(args.query)
+        except Exception as e:  # noqa: BLE001
+            return ToolResult(False, f"Wikipédia indisponível: {e}")
+        if not page:
+            return ToolResult(False, "Nenhum verbete encontrado.")
+        return ToolResult(True, page["title"], page, display={"kind": "wiki", **page}, untrusted=True)
+
+
+NewsCategory = Literal["internacional", "nacional", "tecnologia", "ia", "ciencia", "economia", "entretenimento"]
+
+
+class NewsArgs(Args):
+    categories: list[NewsCategory] = Field(default_factory=list, description="Vazio = todas as categorias")
+    show_dashboard: bool = Field(True, description="Exibir o painel de cartões na interface")
+
+
+class GetNews(Tool):
+    name = "get_news"
+    description = ("Reúne as principais notícias recentes de fontes confiáveis (RSS) e exibe o painel de cartões. "
+                   "Use quando o usuário pedir notícias, manchetes ou o resumo da noite/do dia.")
+    Args = NewsArgs
+    risk = RiskLevel.READ
+
+    async def run(self, args: NewsArgs, ctx: ToolContext) -> ToolResult:
+        agg = ctx.services["news"]
+        if args.show_dashboard:
+            await ctx.bus.publish("ui.layout", {"mode": "news", "categories": args.categories})
+        items = await agg.collect(args.categories or None, emit=args.show_dashboard)
+        if not items:
+            errs = len(agg.errors)
+            return ToolResult(False, "Não consegui obter notícias agora" + (f" ({errs} fonte(s) com erro)." if errs
+                                                                           else "."))
+        brief = [{"title": i.title, "source": i.source, "category": CATEGORY_LABELS.get(i.category, i.category),
+                  "published": i.published, "event_date": i.event_date, "summary": i.summary[:220],
+                  "also_reported_by": i.extra.get("also", [])} for i in items[:12]]
+        return ToolResult(True, f"{len(items)} notícias reunidas de {len(agg.feeds_for(args.categories or None))} "
+                                f"fontes.", {"top": brief, "window_hours": agg.cfg.window_hours}, untrusted=True)
+
+
+TOOLS = [WebSearchTool(), ReadWebpage(), Wikipedia(), GetNews()]

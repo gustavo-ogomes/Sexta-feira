@@ -1,0 +1,269 @@
+"""Composition root: monta os módulos, conecta a UI e gerencia o ciclo de vida."""
+from __future__ import annotations
+
+import asyncio
+import logging
+import sys
+from dataclasses import dataclass
+from typing import Any
+from urllib.parse import urlparse
+
+from . import __version__
+from .brain.agent import Agent
+from .brain.providers.base import LLMProvider
+from .brain.providers.offline import OfflineProvider
+from .brain.providers.ollama import OllamaProvider
+from .brain.providers.openai_compat import OpenAICompatProvider
+from .config import Settings
+from .core.events import EventBus
+from .core.logging_setup import setup_logging
+from .core.orchestrator import Orchestrator
+from .core.persona import Persona
+from .core.state import AssistantState as S
+from .core.state import StateMachine
+from .memory.store import MemoryStore
+from .news.aggregator import NewsAggregator
+from .security.paths import PathGuard
+from .security.permissions import PermissionManager
+from .server.app import UIServer
+from .tools import all_tools, winapi
+from .tools.apps import AppIndex
+from .tools.registry import ToolRegistry
+from .tools.spotify import SpotifyClient
+from .tools.system import disks, snapshot
+from .tts.speaker import Speaker
+from .voice import engines
+from .web.search import WebSearch
+
+log = logging.getLogger("sexta")
+
+
+@dataclass
+class Options:
+    voice: bool = True
+    prefetch: bool = True
+    telemetry: bool = True
+
+
+def build_providers(settings: Settings) -> list[LLMProvider]:
+    table = {"ollama": lambda: OllamaProvider(settings.llm.ollama, settings.llm.timeout_seconds),
+             "openai_compat": lambda: OpenAICompatProvider(settings.llm.openai_compat, settings.llm.timeout_seconds),
+             "offline": OfflineProvider}
+    out = [table[n]() for n in settings.llm.chain if n in table]
+    if not any(p.name == "offline" for p in out):
+        out.append(OfflineProvider())
+    return out
+
+
+class SextaApp:
+    def __init__(self, settings: Settings, options: Options | None = None) -> None:
+        self.settings = settings
+        self.options = options or Options()
+        self.bus = EventBus()
+        self.loop: asyncio.AbstractEventLoop | None = None
+        self.ready = asyncio.Event()
+        self._tasks: list[asyncio.Task] = []
+        self.voice_status: dict[str, Any] = {"mic": False, "wake": None, "stt": None, "error": None}
+
+    # ------------------------------------------------------------- montagem
+    async def start(self) -> None:
+        s = self.settings
+        setup_logging(s.logging.level, s.path(s.logging.dir))
+        log.info("Iniciando %s v%s", s.assistant.name, __version__)
+        self.loop = asyncio.get_running_loop()
+        self.bus.bind_loop(self.loop)
+        self.memory = MemoryStore(s.path(s.memory.db_path))
+        self.state = StateMachine(self.bus)
+        self.permissions = PermissionManager(self.bus, s.security.confirm_timeout_seconds)
+        self.registry = ToolRegistry(self.permissions)
+        for t in all_tools():
+            self.registry.register(t)
+        apps = AppIndex()
+        self.services: dict[str, Any] = {
+            "apps": apps, "paths": PathGuard(s.security.allowed_roots), "web": WebSearch(s.web),
+            "news": NewsAggregator(s.news, self.bus), "spotify": SpotifyClient(s), "organize_plans": {},
+        }
+        self._tasks.append(asyncio.create_task(asyncio.to_thread(apps.build)))
+        self.agent = Agent(s, self.bus, self.memory, self.registry, build_providers(s), self.services)
+        self.speaker = Speaker(s, self.bus)
+        self.persona = Persona(s.assistant)
+        self.orch = Orchestrator(s, self.bus, self.state, self.memory, self.agent, self.speaker, self.permissions,
+                                 self.persona, self.services)
+        self.server = UIServer(self.bus, s.root / "frontend", s.ui.host, s.ui.port)
+        self.server.handler = self.handle_ui
+        self.server.on_connect = self.on_connect
+        await self.server.start()
+        if self.options.voice:
+            self._tasks.append(asyncio.create_task(self.setup_voice()))
+        if self.options.prefetch and s.news.prefetch_on_start:
+            self._tasks.append(asyncio.create_task(self._prefetch()))
+        if self.options.telemetry:
+            self._tasks.append(asyncio.create_task(self._telemetry()))
+        self._tasks.append(asyncio.create_task(self.agent.pick_provider()))
+        await self.state.set(S.STANDBY, "boot")
+        self.ready.set()
+
+    async def setup_voice(self) -> None:
+        from .voice.input import VoiceInput
+
+        s = self.settings
+        a = s.activation
+        # STT
+        stt = None
+        try:
+            if s.stt.engine == "faster_whisper":
+                stt = engines.FasterWhisperSTT(s.stt.model, s.stt.device, s.stt.compute_type, s.path(s.stt.model_dir))
+        except engines.EngineUnavailable as e:
+            log.info("%s", e)
+        if stt is None:
+            try:
+                stt = engines.VoskSTT(s.path(a.vosk_model), s.audio.sample_rate)
+            except engines.EngineUnavailable as e:
+                log.info("%s", e)
+        self.orch.stt = stt
+        self.voice_status["stt"] = stt.name if stt else None
+        # Microfone
+        voice = VoiceInput(s, self.bus, self.loop, self.orch.on_wake, self.orch.on_command_audio)
+        if not await asyncio.to_thread(voice.start):
+            self.voice_status["error"] = voice.error
+            await self.publish_voice_status()
+            return
+        self.orch.voice = voice
+        self.voice_status["mic"] = True
+        # Wake word
+        try:
+            if a.wake_engine == "openwakeword" and a.openwakeword_model:
+                voice.wake = await asyncio.to_thread(engines.OpenWakeWordEngine, s.path(a.openwakeword_model),
+                                                     a.short_phrase)
+            elif a.wake_engine == "vosk":
+                wake = await asyncio.to_thread(engines.VoskWake, s.path(a.vosk_model), a.full_phrase,
+                                               a.short_phrase, s.audio.sample_rate, a.min_confidence)
+                wake.allow_short = self.orch.armed
+                voice.wake = wake
+        except engines.EngineUnavailable as e:
+            self.voice_status["error"] = str(e)
+            log.warning("Palavra de ativação indisponível: %s", e)
+        self.voice_status["wake"] = voice.wake.name if voice.wake else None
+        voice.listen_wake()
+        await self.publish_voice_status()
+        if isinstance(stt, engines.FasterWhisperSTT):   # carrega/baixa o modelo em segundo plano
+            try:
+                await asyncio.to_thread(stt.warmup)
+            except Exception as e:  # noqa: BLE001
+                log.warning("Whisper indisponível (%s); usando Vosk se possível", e)
+                try:
+                    self.orch.stt = engines.VoskSTT(s.path(a.vosk_model), s.audio.sample_rate)
+                except engines.EngineUnavailable:
+                    self.orch.stt = None
+                self.voice_status["stt"] = self.orch.stt.name if self.orch.stt else None
+                await self.publish_voice_status()
+
+    async def publish_voice_status(self) -> None:
+        await self.bus.publish("voice.status", {**self.voice_status, "tts": self.speaker.status(),
+                                                "armed": self.orch.armed})
+
+    async def _prefetch(self) -> None:
+        await asyncio.sleep(3)
+        try:
+            await self.services["news"].collect(None, emit=False)
+            log.info("Notícias pré-carregadas: %d", len(self.services["news"].last_result))
+        except Exception:  # noqa: BLE001
+            log.exception("Pré-carregamento de notícias falhou")
+
+    async def _telemetry(self) -> None:
+        tick = 0
+        while True:
+            await asyncio.sleep(2.5)
+            if not self.server.clients:
+                continue
+            try:
+                data = await asyncio.to_thread(snapshot)
+                if tick % 12 == 0:
+                    self._disks = await asyncio.to_thread(disks)
+                data["disks"] = getattr(self, "_disks", [])
+                tick += 1
+                await self.bus.publish("system.telemetry", data)
+            except Exception:  # noqa: BLE001
+                log.debug("telemetria falhou", exc_info=True)
+
+    # ------------------------------------------------------------------- UI
+    async def on_connect(self, ws) -> None:
+        p = self.agent.active
+        await self.server.send(ws, "hello.ok", {
+            "version": __version__, "config": self.settings.public(), "state": self.state.state.value,
+            "provider": {"name": p.name, "label": p.label, "limited": p.limited} if p else None,
+            "voice": {**self.voice_status, "tts": self.speaker.status(), "armed": self.orch.armed},
+            "tools": self.registry.describe(), "platform": sys.platform,
+            "news_ready": bool(self.services["news"].last_result),
+            "pending": [pc.public() for pc in self.permissions.pending.values()],
+        })
+
+    async def handle_ui(self, topic: str, data: dict[str, Any], ws) -> None:
+        o = self.orch
+        if topic == "ui.text":
+            await o.handle_text(str(data.get("text", ""))[:2000], source="text")
+        elif topic == "ui.activate":
+            await o.activate(source="ui")
+        elif topic == "ui.listen":
+            if o.voice and o.voice.enabled:
+                o.speaker.stop()
+                await o.listen()
+            else:
+                await self.bus.publish("assistant.message", {"kind": "error",
+                                                             "text": self.voice_status.get("error") or
+                                                             "Microfone indisponível."})
+        elif topic == "ui.stop":
+            await o.stop()
+        elif topic == "ui.mic":
+            await self.set_mic(bool(data.get("enabled")))
+        elif topic == "ui.confirm":
+            self.permissions.resolve(str(data.get("id", "")), bool(data.get("approved")), "click")
+        elif topic == "ui.news":
+            cats = [c for c in data.get("categories") or [] if isinstance(c, str)]
+            await self.bus.publish("ui.layout", {"mode": "news", "categories": cats})
+            await self.services["news"].collect(cats or None, emit=True)
+        elif topic == "ui.memory.list":
+            await self.server.send(ws, "memory.list", {"memories": self.memory.list_memories(),
+                                                       "conversations": self.memory.list_conversations(10),
+                                                       "audit": self.memory.audit_entries(30)})
+        elif topic == "ui.memory.delete":
+            self.memory.delete_memory(int(data.get("id", 0)))
+            await self.handle_ui("ui.memory.list", {}, ws)
+        elif topic == "ui.memory.clear":
+            what = data.get("what")
+            if what == "memories":
+                self.memory.clear_memories()
+            elif what == "history":
+                self.memory.clear_history()
+                o.conversation_id = None
+            await self.handle_ui("ui.memory.list", {}, ws)
+        elif topic == "ui.window":
+            await self.bus.publish("window.mode", {"mode": str(data.get("mode", "show"))})
+        elif topic == "ui.open_url":
+            url = str(data.get("url", ""))
+            if urlparse(url).scheme in ("http", "https"):
+                await asyncio.to_thread(winapi.open_target, url)
+        elif topic == "ui.standby":
+            await o.go_standby()
+
+    async def set_mic(self, enabled: bool) -> None:
+        v = self.orch.voice
+        if enabled and not v:
+            await self.setup_voice()
+        elif v:
+            if enabled:
+                await asyncio.to_thread(v.start)
+                v.listen_wake()
+            else:
+                v.stop()
+        self.voice_status["mic"] = bool(self.orch.voice and self.orch.voice.enabled)
+        await self.publish_voice_status()
+
+    async def shutdown(self) -> None:
+        for t in self._tasks:
+            t.cancel()
+        if self.orch.voice:
+            self.orch.voice.stop()
+        self.speaker.stop()
+        await self.server.stop()
+        self.memory.close()

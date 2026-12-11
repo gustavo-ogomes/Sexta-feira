@@ -156,7 +156,6 @@ fetch_timeout = 12
 [spotify]
 client_id = ""                  # app criado em developer.spotify.com (requer Premium p/ tocar via API)
 redirect_port = 8765
-ui_automation = false           # experimental: tenta tocar o 1º resultado sem API
 
 [security]
 # Pastas onde o assistente pode PROCURAR/LER arquivos. "~" = pasta do usuário.

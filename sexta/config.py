@@ -126,7 +126,6 @@ class WebCfg(_M):
 class SpotifyCfg(_M):
     client_id: str = ""
     redirect_port: int = 8765
-    ui_automation: bool = False
 
 
 class SecurityCfg(_M):

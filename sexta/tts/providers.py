@@ -1,0 +1,217 @@
+"""Provedores de síntese de voz. Todos devolvem (áudio float32 mono, sample_rate).
+
+Trocar de voz = mudar `tts.provider` na configuração. Nada mais no sistema depende do provedor.
+"""
+from __future__ import annotations
+
+import logging
+import sys
+import threading
+from pathlib import Path
+
+import numpy as np
+
+from ..config import Settings, secret
+
+log = logging.getLogger(__name__)
+
+
+class TTSUnavailable(RuntimeError):
+    pass
+
+
+class TTSProvider:
+    name = "base"
+
+    def available(self) -> bool:
+        return True
+
+    def synthesize(self, text: str) -> tuple[np.ndarray, int]:  # pragma: no cover - abstrato
+        raise NotImplementedError
+
+
+class NullTTS(TTSProvider):
+    """Sem voz: o texto aparece apenas na tela."""
+
+    name = "null"
+
+    def synthesize(self, text: str) -> tuple[np.ndarray, int]:
+        return np.zeros(0, dtype=np.float32), 22050
+
+
+class SapiTTS(TTSProvider):
+    """Windows SAPI 5 (vozes instaladas, ex.: Microsoft Maria/Daniel pt-BR). Renderiza em memória."""
+
+    name = "sapi"
+
+    def __init__(self, voice_hint: str = "", rate: float = 1.0) -> None:
+        self.voice_hint = voice_hint
+        self.rate = rate
+        self._lock = threading.Lock()
+
+    def available(self) -> bool:
+        if sys.platform != "win32":
+            return False
+        try:
+            import win32com.client  # noqa: F401
+            return True
+        except ImportError:
+            return False
+
+    def voices(self) -> list[str]:
+        import pythoncom
+        import win32com.client
+
+        pythoncom.CoInitialize()
+        v = win32com.client.Dispatch("SAPI.SpVoice")
+        return [v.GetVoices().Item(i).GetDescription() for i in range(v.GetVoices().Count)]
+
+    def synthesize(self, text: str) -> tuple[np.ndarray, int]:
+        import pythoncom
+        import win32com.client
+
+        with self._lock:
+            pythoncom.CoInitialize()
+            try:
+                voice = win32com.client.Dispatch("SAPI.SpVoice")
+                tokens = voice.GetVoices()
+                chosen = None
+                for i in range(tokens.Count):
+                    desc = tokens.Item(i).GetDescription()
+                    if self.voice_hint and self.voice_hint.lower() in desc.lower():
+                        chosen = tokens.Item(i)
+                        break
+                if chosen is None:
+                    pt = voice.GetVoices("Language=416")   # 0x416 = pt-BR
+                    if pt.Count:
+                        chosen = pt.Item(0)
+                if chosen is not None:
+                    voice.Voice = chosen
+                voice.Rate = max(-10, min(10, round((self.rate - 1.0) * 10)))
+                stream = win32com.client.Dispatch("SAPI.SpMemoryStream")
+                fmt = win32com.client.Dispatch("SAPI.SpAudioFormat")
+                fmt.Type = 22  # SAFT22kHz16BitMono
+                stream.Format = fmt
+                voice.AudioOutputStream = stream
+                voice.Speak(text, 0)
+                data = bytes(stream.GetData())
+            finally:
+                pythoncom.CoUninitialize()
+        pcm = np.frombuffer(data, dtype=np.int16).astype(np.float32) / 32768.0
+        return pcm, 22050
+
+
+class PiperTTS(TTSProvider):
+    """Piper (local, neural). Requer `pip install piper-tts` (GPL-3.0) e um modelo .onnx + .onnx.json."""
+
+    name = "piper"
+
+    def __init__(self, model_path: Path) -> None:
+        self.model_path = model_path
+        self._voice = None
+
+    def available(self) -> bool:
+        try:
+            import piper  # noqa: F401
+        except ImportError:
+            return False
+        return self.model_path.is_file()
+
+    def synthesize(self, text: str) -> tuple[np.ndarray, int]:
+        from piper import PiperVoice
+
+        if self._voice is None:
+            self._voice = PiperVoice.load(str(self.model_path))
+        parts, sr = [], 22050
+        for chunk in self._voice.synthesize(text):
+            sr = chunk.sample_rate
+            arr = getattr(chunk, "audio_float_array", None)
+            if arr is None:
+                arr = np.frombuffer(chunk.audio_int16_bytes, dtype=np.int16).astype(np.float32) / 32768.0
+            parts.append(np.asarray(arr, dtype=np.float32))
+        return (np.concatenate(parts) if parts else np.zeros(0, np.float32)), sr
+
+
+class KokoroTTS(TTSProvider):
+    """Kokoro-82M via kokoro-onnx (local). Vozes pt-BR: pf_dora, pm_alex, pm_santa."""
+
+    name = "kokoro"
+
+    def __init__(self, model_dir: Path, voice: str = "pf_dora", speed: float = 1.0) -> None:
+        self.model = model_dir / "kokoro-v1.0.onnx"
+        self.voices = model_dir / "voices-v1.0.bin"
+        self.voice = voice or "pf_dora"
+        self.speed = speed
+        self._k = None
+
+    def available(self) -> bool:
+        try:
+            import kokoro_onnx  # noqa: F401
+        except ImportError:
+            return False
+        return self.model.is_file() and self.voices.is_file()
+
+    def synthesize(self, text: str) -> tuple[np.ndarray, int]:
+        from kokoro_onnx import Kokoro
+
+        if self._k is None:
+            self._k = Kokoro(str(self.model), str(self.voices))
+        samples, sr = self._k.create(text, voice=self.voice, speed=self.speed, lang="pt-br")
+        return np.asarray(samples, dtype=np.float32), int(sr)
+
+
+class ElevenLabsTTS(TTSProvider):
+    """ElevenLabs (nuvem, PAGO por créditos). Só funciona com tts.elevenlabs_enabled=true E ELEVENLABS_API_KEY.
+
+    Desativado por padrão: nenhuma chamada é feita sem ativação explícita do usuário.
+    """
+
+    name = "elevenlabs"
+
+    def __init__(self, enabled: bool, voice_id: str) -> None:
+        self.enabled = enabled
+        self.voice_id = voice_id
+
+    def available(self) -> bool:
+        return bool(self.enabled and self.voice_id and secret("ELEVENLABS_API_KEY"))
+
+    def synthesize(self, text: str) -> tuple[np.ndarray, int]:
+        if not self.available():
+            raise TTSUnavailable("ElevenLabs desativado.")
+        import json
+        import urllib.request
+
+        req = urllib.request.Request(
+            f"https://api.elevenlabs.io/v1/text-to-speech/{self.voice_id}?output_format=pcm_22050",
+            data=json.dumps({"text": text, "model_id": "eleven_multilingual_v2"}).encode(),
+            headers={"xi-api-key": secret("ELEVENLABS_API_KEY"), "Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310 — URL fixa https
+            data = r.read()
+        return np.frombuffer(data, dtype=np.int16).astype(np.float32) / 32768.0, 22050
+
+
+def build_provider(name: str, settings: Settings) -> TTSProvider:
+    t = settings.tts
+    if name == "sapi":
+        return SapiTTS(t.voice if t.provider == "sapi" else "", t.rate)
+    if name == "piper":
+        return PiperTTS(settings.path(t.voice or "data/models/piper/pt_BR-faber-medium.onnx"))
+    if name == "kokoro":
+        return KokoroTTS(settings.path("data/models/kokoro"), t.voice if t.provider == "kokoro" else "pf_dora", t.rate)
+    if name == "elevenlabs":
+        return ElevenLabsTTS(t.elevenlabs_enabled, secret("ELEVENLABS_VOICE_ID"))
+    return NullTTS()
+
+
+def select_provider(settings: Settings) -> TTSProvider:
+    order = [settings.tts.provider] + [n for n in settings.tts.fallback if n != settings.tts.provider]
+    for name in order:
+        p = build_provider(name, settings)
+        try:
+            if p.available():
+                log.info("Voz: %s", p.name)
+                return p
+        except Exception:  # noqa: BLE001
+            log.exception("Provedor de voz %s falhou na verificação", name)
+        log.info("Voz %s indisponível; tentando a próxima", name)
+    return NullTTS()

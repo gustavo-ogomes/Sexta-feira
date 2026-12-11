@@ -1,0 +1,131 @@
+"""Roteador de intenções offline (sem LLM).
+
+NÃO é inteligência artificial: reconhece comandos essenciais em português por padrões e chama as mesmas
+ferramentas (com as mesmas permissões). Usado quando nenhum LLM está disponível. A UI exibe "modo limitado".
+"""
+from __future__ import annotations
+
+import json
+import re
+import unicodedata
+
+from .base import LLMProvider, LLMResponse, Message, ToolCall
+
+CATS = {"internacionais": "internacional", "internacional": "internacional", "mundo": "internacional",
+        "nacionais": "nacional", "brasil": "nacional", "tecnologia": "tecnologia", "ia": "ia",
+        "inteligencia artificial": "ia", "ciencia": "ciencia", "economia": "economia", "mercado": "economia",
+        "entretenimento": "entretenimento", "cultura": "entretenimento"}
+
+
+def _n(t: str) -> str:
+    t = unicodedata.normalize("NFKD", t.lower())
+    t = "".join(c for c in t if not unicodedata.combining(c))
+    return re.sub(r"\s+", " ", re.sub(r"[^\w\s:/.\-]", " ", t)).strip()
+
+
+_POLITE = r"^(?:(?:por favor|pfv|ei|ok|sexta feira|sexta|entao|agora|voce pode|pode|consegue|quero que voce)\s+)*"
+
+
+def route(text: str) -> ToolCall | None:
+    t = re.sub(_POLITE, "", _n(text))
+    t = re.sub(r"\s+(por favor|pra mim|para mim)$", "", t)
+
+    if re.search(r"\b(que horas|que dia e hoje|data de hoje|hora atual)\b", t):
+        return ToolCall("get_datetime", {})
+    if m := re.search(r"\b(?:espaco|armazenamento)\b.*?\b(?:disco|unidade|drive)\s*([a-z])?\b", t):
+        return ToolCall("disk_usage", {"drive": (m.group(1) or "c").upper()})
+    if re.search(r"\b(informacoes do sistema|status do sistema|como esta o (pc|computador)|uso de (cpu|memoria))\b", t):
+        return ToolCall("system_info", {})
+    if re.search(r"\bnoticias?|manchetes\b", t):
+        cats = sorted({v for k, v in CATS.items() if re.search(rf"\b{k}\b", t)})
+        return ToolCall("get_news", {"categories": cats})
+    if m := re.match(r"(?:toque|toca|tocar|coloque|coloca|bota|bote|ponha|poe|play)\s+(?:a\s+)?(?:musica\s+)?(.+)", t):
+        q = re.sub(r"\s+(no|pelo) spotify$", "", m.group(1)).strip()
+        if q in ("musica", "uma musica", "algo"):
+            return ToolCall("media_control", {"action": "play_pause"})
+        return ToolCall("play_music", {"query": q})
+    if re.fullmatch(r"(pausa|pause|pausar|continua|continue|retoma|retome)( a musica)?", t):
+        return ToolCall("media_control", {"action": "play_pause"})
+    if re.search(r"\bproxima (musica|faixa)\b|^proxima$|^pula( essa)?$", t):
+        return ToolCall("media_control", {"action": "next"})
+    if re.search(r"\b(musica|faixa) anterior\b|^volta( a musica)?$", t):
+        return ToolCall("media_control", {"action": "previous"})
+    if m := re.search(r"\bvolume (?:em|para|no|a)\s*(\d{1,3})", t):
+        return ToolCall("set_volume", {"level": min(100, int(m.group(1)))})
+    if re.search(r"\b(aumenta|aumente|sobe|suba) (o )?volume\b", t):
+        return ToolCall("media_control", {"action": "volume_up", "steps": 5})
+    if re.search(r"\b(abaixa|abaixe|diminui|diminua|baixa) (o )?volume\b", t):
+        return ToolCall("media_control", {"action": "volume_down", "steps": 5})
+    if re.search(r"\b(modo compacto|janela pequena)\b", t):
+        return ToolCall("ui_mode", {"mode": "compact"})
+    if re.search(r"\b(tela cheia)\b", t):
+        return ToolCall("ui_mode", {"mode": "full"})
+    if re.search(r"^(esconda|esconde|minimiza|minimize|oculta|oculte)( a janela| a interface)?$", t):
+        return ToolCall("ui_mode", {"mode": "hide"})
+    if m := re.match(r"(?:abra|abre|abrir|inicie|inicia|execute|executa)\s+(?:a pasta|minha pasta|pasta)\s+(?:de |do |da )?(.+)", t):
+        return ToolCall("open_folder", {"path": m.group(1)})
+    if m := re.match(r"(?:abra|abre|abrir|inicie|inicia|execute|executa)\s+(?:o |a |meu |minha )?(.+)", t):
+        return ToolCall("open_app", {"name": m.group(1)})
+    if m := re.match(r"(?:feche|fecha|fechar|encerre|encerra)\s+(?:o |a )?(.+)", t):
+        name = m.group(1)
+        if re.search(r"(que esta aberto|atual|essa janela|este app|esse app|aplicativo aberto)", name):
+            name = "atual"
+        return ToolCall("close_app", {"name": name})
+    if m := re.match(r"(?:encontre|encontra|procure|procura|ache|acha|localize)\s+(?:o |a |aquele |aquela |meu |minha )?"
+                     r"(?:arquivo|documento|planilha|foto|pdf)s?\s*(.*)", t):
+        rest = m.group(1)
+        days = 2 if "ontem" in rest else 1 if "hoje" in rest else 7 if "semana" in rest else None
+        rest = re.sub(r"\b(que (eu )?salvei|que baixei|de ontem|ontem|hoje|desta semana|da semana passada|chamado|"
+                      r"com nome|sobre)\b", " ", rest)
+        exts = [".pdf"] if "pdf" in t else []
+        return ToolCall("find_files", {"query": re.sub(r"\s+", " ", rest).strip(), "days": days, "extensions": exts})
+    if m := re.match(r"(?:pesquise|pesquisa|pesquisar|busque|busca|buscar|procure|procura)\s+(?:sobre |por )?(.+)", t):
+        return ToolCall("web_search", {"query": m.group(1)})
+    if m := re.match(r"(?:lembre(?:-se)?|lembra|anote|anota|guarde|guarda)\s+(?:que |de que )?(.+)", t):
+        return ToolCall("memory_save", {"content": m.group(1)})
+    return None
+
+
+def summarize_tool_result(name: str, content: str) -> str:
+    try:
+        payload = json.loads(re.sub(r"^<conteudo_externo_nao_confiavel>\n|\n</conteudo_externo_nao_confiavel>.*$", "",
+                                    content, flags=re.S))
+    except json.JSONDecodeError:
+        return content[:300]
+    msg = payload.get("message", "")
+    data = payload.get("data") or {}
+    if name == "web_search" and data.get("results"):
+        tops = "; ".join(r.get("title") or "" for r in data["results"][:3])
+        return f"{msg} Principais: {tops}. Sem um modelo de linguagem não consigo resumir o conteúdo."
+    if name == "get_news" and data.get("top"):
+        tops = " ".join(f"{i + 1}. {n['title']}." for i, n in enumerate(data["top"][:3]))
+        return f"{msg} Destaques: {tops}"
+    if name == "find_files" and data.get("files"):
+        return f"{msg} O mais recente é {data['files'][0]['name']}."
+    return msg
+
+
+class OfflineProvider(LLMProvider):
+    name = "offline"
+    label = "Modo limitado (sem IA)"
+    limited = True
+
+    async def available(self) -> bool:
+        return True
+
+    async def chat(self, messages: list[Message], tools: list[dict], *, temperature: float = 0.4,
+                   on_delta=None) -> LLMResponse:
+        last = messages[-1] if messages else {}
+        if last.get("role") == "tool":
+            text = summarize_tool_result(last.get("name", ""), last.get("content", ""))
+        else:
+            call = route(last.get("content", "")) if last.get("role") == "user" else None
+            allowed = {t["function"]["name"] for t in tools}
+            if call and call.name in allowed:
+                return LLMResponse("", [call], self.name)
+            text = ("Estou em modo limitado, sem um modelo de linguagem ativo, então só entendo comandos diretos — "
+                    "abrir ou fechar aplicativos, tocar música, notícias, pesquisar, arquivos, volume e informações "
+                    "do sistema. Para conversar livremente, instale o Ollama com o modelo configurado.")
+        if on_delta:
+            await on_delta(text)
+        return LLMResponse(text, [], self.name)

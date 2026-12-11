@@ -1,0 +1,13 @@
+"""Ferramentas disponíveis ao cérebro. Para adicionar uma integração, crie um módulo com TOOLS e inclua aqui."""
+from __future__ import annotations
+
+from .base import Tool
+
+
+def all_tools() -> list[Tool]:
+    from . import apps, files, memory_tools, spotify, system, web
+
+    out: list[Tool] = []
+    for mod in (system, apps, files, web, spotify, memory_tools):
+        out.extend(mod.TOOLS)
+    return out
