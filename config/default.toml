@@ -8,6 +8,7 @@ codename = "sexta"
 user_title = "senhor"           # como o assistente trata o usuário
 language = "pt-BR"
 timezone = ""                   # vazio = fuso do sistema
+city = ""                       # cidade padrão para a previsão do tempo (ex.: "São Paulo")
 
 [activation]
 wake_engine = "vosk"            # vosk | openwakeword | none

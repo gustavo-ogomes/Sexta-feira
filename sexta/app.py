@@ -29,6 +29,7 @@ from .server.app import UIServer
 from .tools import all_tools, winapi
 from .tools.apps import AppIndex
 from .tools.registry import ToolRegistry
+from .tools.productivity import ReminderScheduler
 from .tools.spotify import SpotifyClient
 from .tools.system import disks, snapshot
 from .tts.speaker import Speaker
@@ -82,13 +83,16 @@ class SextaApp:
         self.services: dict[str, Any] = {
             "apps": apps, "paths": PathGuard(s.security.allowed_roots), "web": WebSearch(s.web),
             "news": NewsAggregator(s.news, self.bus), "spotify": SpotifyClient(s), "organize_plans": {},
+            "reminders": ReminderScheduler(self.memory, self.bus),
         }
+        self.services["reminders"].start()
         self._tasks.append(asyncio.create_task(asyncio.to_thread(apps.build)))
         self.agent = Agent(s, self.bus, self.memory, self.registry, build_providers(s), self.services)
         self.speaker = Speaker(s, self.bus)
         self.persona = Persona(s.assistant)
         self.orch = Orchestrator(s, self.bus, self.state, self.memory, self.agent, self.speaker, self.permissions,
                                  self.persona, self.services)
+        self.bus.subscribe("reminder.due", self._on_reminder)
         self.server = UIServer(self.bus, s.root / "frontend", s.ui.host, s.ui.port)
         self.server.handler = self.handle_ui
         self.server.on_connect = self.on_connect
@@ -157,6 +161,12 @@ class SextaApp:
                     self.orch.stt = None
                 self.voice_status["stt"] = self.orch.stt.name if self.orch.stt else None
                 await self.publish_voice_status()
+
+    async def _on_reminder(self, topic: str, r: dict) -> None:
+        late = " (atrasado: o computador estava desligado)" if r.get("late_seconds", 0) > 120 else ""
+        await self.bus.publish("window.mode", {"mode": "show"})
+        await self.orch.say(f"Lembrete, {self.persona.title}: {r['text']}.{late}", kind="reminder")
+        await self.orch.after_reply("text")
 
     async def publish_voice_status(self) -> None:
         await self.bus.publish("voice.status", {**self.voice_status, "tts": self.speaker.status(),
@@ -262,6 +272,8 @@ class SextaApp:
     async def shutdown(self) -> None:
         for t in self._tasks:
             t.cancel()
+        if self.services["reminders"]._task:
+            self.services["reminders"]._task.cancel()
         if self.orch.voice:
             self.orch.voice.stop()
         self.speaker.stop()

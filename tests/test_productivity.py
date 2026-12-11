@@ -1,0 +1,53 @@
+import asyncio
+import time
+
+from sexta.brain.providers.offline import route
+from sexta.tools.base import ToolContext
+from sexta.tools.productivity import ReminderArgs, ReminderScheduler, SetReminder, Weather, WeatherArgs, _parse_at
+
+
+def test_offline_reminder_routes():
+    c = route("me lembre em 10 minutos de tirar o café")
+    assert c.name == "set_reminder" and c.arguments["in_minutes"] == 10
+    c = route("lembre-me às 15:30 da reunião")
+    assert c.name == "set_reminder" and c.arguments["at"] == "15:30" and c.arguments["text"] == "reuniao"
+    assert route("quais são meus lembretes").name == "list_reminders"
+    assert route("Lembre-se que eu prefiro café sem açúcar").name == "memory_save"
+
+
+def test_parse_at_future():
+    assert _parse_at("00:00") > time.time()
+    assert _parse_at("2030-01-02 10:00") > time.time()
+
+
+def test_reminder_args_exclusive():
+    import pydantic, pytest
+    with pytest.raises(pydantic.ValidationError):
+        ReminderArgs(text="x")
+    with pytest.raises(pydantic.ValidationError):
+        ReminderArgs(text="x", in_minutes=1, at="10:00")
+
+
+async def test_scheduler_fires_and_persists(settings, memory, bus):
+    sched = ReminderScheduler(memory, bus)
+    got = []
+    bus.subscribe("reminder.due", lambda t, p: got.append(p))
+    ctx = ToolContext(settings=settings, bus=bus, memory=memory, services={"reminders": sched})
+    r = await SetReminder().run(ReminderArgs(text="café", in_minutes=60), ctx)
+    assert r.ok and len(sched.all()) == 1
+    sched.add(time.time() - 1, "agora")
+    sched.start()
+    for _ in range(30):
+        if got:
+            break
+        await asyncio.sleep(0.05)
+    sched._task.cancel()
+    assert got and got[0]["text"] == "agora"
+    assert [x["text"] for x in ReminderScheduler(memory, bus).all()] == ["café"]
+
+
+async def test_weather_requires_city(settings, memory, bus):
+    settings.assistant.city = ""
+    ctx = ToolContext(settings=settings, bus=bus, memory=memory)
+    r = await Weather().run(WeatherArgs(), ctx)
+    assert not r.ok and "cidade" in r.message.lower()

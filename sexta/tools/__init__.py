@@ -5,9 +5,9 @@ from .base import Tool
 
 
 def all_tools() -> list[Tool]:
-    from . import apps, files, memory_tools, spotify, system, web
+    from . import apps, files, memory_tools, productivity, spotify, system, web
 
     out: list[Tool] = []
-    for mod in (system, apps, files, web, spotify, memory_tools):
+    for mod in (system, apps, files, web, spotify, memory_tools, productivity):
         out.extend(mod.TOOLS)
     return out

@@ -30,6 +30,19 @@ def route(text: str) -> ToolCall | None:
     t = re.sub(_POLITE, "", _n(text))
     t = re.sub(r"\s+(por favor|pra mim|para mim)$", "", t)
 
+    if m := re.match(r"(?:me )?(?:lembre|lembra|avise|avisa)(?:[- ]me)? (?:em|daqui a) (\d+) (minutos?|min|horas?)\s*(?:de |que |para )?(.*)", t):
+        mins = int(m.group(1)) * (60 if m.group(2).startswith("hora") else 1)
+        return ToolCall("set_reminder", {"in_minutes": mins, "text": m.group(3) or "lembrete"})
+    if m := re.match(r"(?:me )?(?:lembre|lembra|avise|avisa)(?:[- ]me)? (?:as|às) (\d{1,2})(?:[:h](\d{2}))?\s*(?:de |da |do |que |para )?(.*)", t):
+        return ToolCall("set_reminder", {"at": f"{int(m.group(1)):02d}:{m.group(2) or '00'}", "text": m.group(3) or "lembrete"})
+    if m := re.match(r"(?:timer|temporizador|cronometro) (?:de )?(\d+) (minutos?|min|segundos?)", t):
+        n = int(m.group(1))
+        return ToolCall("set_reminder", {"in_minutes": n if m.group(2).startswith("min") else max(1, n) / 60,
+                                         "text": "o temporizador terminou"})
+    if re.search(r"\b(meus lembretes|lista de lembretes|quais lembretes)\b", t):
+        return ToolCall("list_reminders", {})
+    if m := re.search(r"\b(?:previsao do tempo|como esta o tempo|vai chover|temperatura)(?: (?:em|no|na|de|para) (.+))?$", t):
+        return ToolCall("weather", {"city": (m.group(1) or "").strip()})
     if re.search(r"\b(que horas|que dia e hoje|data de hoje|hora atual)\b", t):
         return ToolCall("get_datetime", {})
     if m := re.search(r"\b(?:espaco|armazenamento)\b.*?\b(?:disco|unidade|drive)\s*([a-z])?\b", t):
@@ -81,7 +94,7 @@ def route(text: str) -> ToolCall | None:
         return ToolCall("find_files", {"query": re.sub(r"\s+", " ", rest).strip(), "days": days, "extensions": exts})
     if m := re.match(r"(?:pesquise|pesquisa|pesquisar|busque|busca|buscar|procure|procura)\s+(?:sobre |por )?(.+)", t):
         return ToolCall("web_search", {"query": m.group(1)})
-    if m := re.match(r"(?:lembre(?:-se)?|lembra|anote|anota|guarde|guarda)\s+(?:que |de que )?(.+)", t):
+    if m := re.match(r"(?:lembre(?:[- ]se)?|lembra|anote|anota|guarde|guarda)\s+(?:que |de que )?(.+)", t):
         return ToolCall("memory_save", {"content": m.group(1)})
     return None
 

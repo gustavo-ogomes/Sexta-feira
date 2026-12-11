@@ -109,6 +109,7 @@ button.chip:hover { border-color: var(--cyan); }
 .msg .card a { color: var(--cyan); text-decoration: none; } .msg .card a:hover { text-decoration: underline; }
 .msg .card .row { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; font: 400 11px var(--f-mono); color: var(--muted); }
 .msg .card .row b { color: var(--text); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg .card .wx-now { display: flex; gap: 12px; align-items: center; margin-bottom: 6px; } .msg .card .wx-now b { font: 300 34px var(--f-title); color: var(--cyan); } .msg .card .wx-now span { font-size: 11px; color: var(--muted); line-height: 1.4; }
 .msg .card img { max-width: 100%; border-radius: 6px; margin-top: 6px; }
 .link { background: none; border: 0; color: var(--cyan); font: 500 10px var(--f-title); letter-spacing: .2em; text-transform: uppercase; padding: 0; }
 .link:hover { color: var(--ice); }

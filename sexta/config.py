@@ -21,6 +21,7 @@ class AssistantCfg(_M):
     user_title: str = "senhor"
     language: str = "pt-BR"
     timezone: str = ""
+    city: str = ""
 
 
 class ActivationCfg(_M):
