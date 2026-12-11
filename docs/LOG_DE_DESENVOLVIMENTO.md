@@ -33,4 +33,6 @@
   (títulos tratados como conteúdo não confiável).
 - Ajustes do painel podem ser salvos em `data/ui_overrides.json` (lista fechada de chaves; qualquer outra chave
   adicionada à mão é ignorada ao carregar — o painel não consegue, por exemplo, ligar `allow_admin`).
-- 54 testes automatizados passando.
+- `daily_briefing` ("resumo do dia"): tempo + lembretes de hoje + 3 manchetes, com cartão na interface.
+- Código verificado também com `python3.11 -m compileall` (versão mínima suportada).
+- 55 testes automatizados passando.

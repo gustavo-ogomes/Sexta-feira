@@ -52,6 +52,8 @@ def route(text: str) -> ToolCall | None:
         n = int(m.group(1))
         return ToolCall("set_reminder", {"in_minutes": n if m.group(2).startswith("min") else max(1, n) / 60,
                                          "text": "o temporizador terminou"})
+    if re.search(r"\b(resumo do dia|briefing|como esta (o )?meu dia|o que tenho (para|pra) hoje)\b", t):
+        return ToolCall("daily_briefing", {})
     if re.search(r"\b(meus lembretes|lista de lembretes|quais lembretes)\b", t):
         return ToolCall("list_reminders", {})
     if m := re.search(r"\b(?:previsao do tempo|como esta o tempo|vai chover|temperatura)(?: (?:em|no|na|de|para) (.+))?$", t):

@@ -97,3 +97,17 @@ def test_ui_overrides_whitelist(tmp_path):
     (tmp_path / "ui_overrides.json").write_text(json.dumps(raw))
     s = load_settings(ROOT, user_file=uf)
     assert s.activation.barge_in is True and s.tts.speak is False and s.security.allow_admin is False
+
+
+async def test_daily_briefing(settings, memory, bus):
+    from types import SimpleNamespace
+    from sexta.tools.productivity import DailyBriefing
+    settings.assistant.city = ""
+    sched = ReminderScheduler(memory, bus)
+    sched.add(time.time() + 60, "ligar para a Ana")
+    item = SimpleNamespace(title="Manchete A", source="Fonte X", link="https://x.test/a")
+    news = SimpleNamespace(last_result=[item], last_fetch=time.time())
+    ctx = ToolContext(settings=settings, bus=bus, memory=memory, services={"reminders": sched, "news": news})
+    r = await DailyBriefing().run(None, ctx)
+    assert r.ok and "ligar para a Ana" in r.message and "Manchete A (Fonte X)" in r.message and r.untrusted
+    assert r.display["kind"] == "briefing" and r.display["news"][0]["link"] == "https://x.test/a"

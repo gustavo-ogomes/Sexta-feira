@@ -187,4 +187,39 @@ class Weather(Tool):
         return ToolResult(True, msg, payload, display={"kind": "weather", **payload})
 
 
-TOOLS = [SetReminder(), ListReminders(), CancelReminder(), Weather()]
+class DailyBriefing(Tool):
+    name = "daily_briefing"
+    description = ("Resumo do dia em uma resposta: previsão do tempo (cidade configurada), lembretes de hoje e as "
+                   "três principais manchetes. Use para 'resumo do dia', 'como está meu dia', 'briefing'.")
+
+    async def run(self, args, ctx: ToolContext) -> ToolResult:
+        parts: list[str] = []
+        card: dict[str, Any] = {"kind": "briefing"}
+        if getattr(ctx.settings.assistant, "city", ""):
+            w = await Weather().run(WeatherArgs(), ctx)
+            if w.ok:
+                parts.append(w.message)
+                card["weather"] = w.display
+        end_of_day = dt.datetime.combine(dt.date.today(), dt.time(23, 59, 59)).timestamp()
+        rem = [r for r in ctx.services["reminders"].all() if r["due"] <= end_of_day] if "reminders" in ctx.services else []
+        card["reminders"] = [{"quando": _fmt_due(r["due"]), "texto": r["text"]} for r in rem]
+        rem_txt = "; ".join(f"{dt.datetime.fromtimestamp(r['due']):%H:%M}, {r['text']}" for r in rem)
+        parts.append(f"Lembretes para hoje: {rem_txt}." if rem else "Nenhum lembrete para hoje.")
+        agg = ctx.services.get("news")
+        items = []
+        if agg is not None:
+            items = agg.last_result if agg.last_result and time.time() - agg.last_fetch < 3600 else []
+            if not items:
+                try:
+                    items = await asyncio.wait_for(agg.collect(None, emit=False), 25)
+                except (asyncio.TimeoutError, Exception):  # noqa: BLE001 — resumo segue sem notícias
+                    items = []
+        top = items[:3]
+        card["news"] = [{"title": i.title, "source": i.source, "link": i.link} for i in top]
+        if top:
+            parts.append("Principais manchetes: " + " ".join(f"{n}. {i.title} ({i.source})." for n, i in enumerate(top, 1)))
+        return ToolResult(True, " ".join(parts), {"news": card["news"], "reminders": card["reminders"]},
+                          display=card, untrusted=bool(top))
+
+
+TOOLS = [SetReminder(), ListReminders(), CancelReminder(), Weather(), DailyBriefing()]

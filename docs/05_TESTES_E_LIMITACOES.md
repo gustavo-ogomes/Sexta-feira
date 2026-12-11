@@ -36,6 +36,7 @@ Por isso cada item abaixo diz **como** foi verificado.
 | Fala pela interface (WAV + envelope quando não há saída local) | ✅ caminho de código / 🟡 áudio | |
 | Barge-in opcional (escuta o nome durante a fala) | ✅ lógica / 🟡 com áudio real | pytest com voz falsa; eco do alto-falante não tratado |
 | Lembretes/temporizadores persistentes (disparo, cancelamento, roteador offline) | ✅ | pytest |
+| Resumo do dia (`daily_briefing`) | ✅ lógica | pytest com notícias/lembretes simulados |
 | Previsão do tempo (Open-Meteo) | 🟡 | sem rede externa aqui; caminho sem cidade em pytest |
 | Leitura de DOCX/ODT / PDF (pypdf) | ✅ DOCX/ODT / 🟡 PDF com texto | pytest; PDF só testado com página em branco |
 | Janela pywebview, bandeja, atalho global, autostart | 🟡 | só Windows |

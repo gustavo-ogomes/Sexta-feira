@@ -13,7 +13,7 @@ const TOOL_LABEL = { open_app: "Abrir aplicativo", close_app: "Fechar aplicativo
   list_processes: "Processos", get_datetime: "Data e hora", media_control: "Controle de mídia", set_volume: "Volume", set_autostart: "Inicialização automática",
   find_files: "Buscar arquivos", read_file: "Ler arquivo", file_info: "Informações do arquivo", create_folder: "Criar pasta", write_text_file: "Salvar arquivo",
   move_file: "Mover arquivo", delete_file: "Excluir arquivo", plan_organize_folder: "Planejar organização", apply_organize_plan: "Organizar pasta",
-  web_search: "Pesquisa na web", read_webpage: "Ler página", wikipedia: "Wikipédia", get_news: "Notícias", play_music: "Tocar música", set_reminder: "Lembrete", list_reminders: "Lembretes", cancel_reminder: "Cancelar lembrete", weather: "Previsão do tempo", window_control: "Janelas",
+  web_search: "Pesquisa na web", read_webpage: "Ler página", wikipedia: "Wikipédia", get_news: "Notícias", play_music: "Tocar música", set_reminder: "Lembrete", list_reminders: "Lembretes", cancel_reminder: "Cancelar lembrete", weather: "Previsão do tempo", window_control: "Janelas", daily_briefing: "Resumo do dia",
   spotify_connect: "Conectar Spotify", memory_save: "Guardar memória", memory_search: "Buscar memória", memory_forget: "Apagar memória", ui_mode: "Interface" };
 
 const scene = new CoreScene($("#scene"));
@@ -100,6 +100,11 @@ function cardFor(display) {
     return `<div class="wx-now"><b>${Math.round(c.temperature_2m ?? 0)}°</b><span>${esc(display.place)}<br>sensação ${Math.round(c.apparent_temperature ?? 0)}° · umidade ${c.relative_humidity_2m ?? "?"}% · vento ${c.wind_speed_10m ?? "?"} km/h</span></div>` +
       (display.days || []).map((d) => `<div class="row"><b>${esc(d.data.slice(8, 10) + "/" + d.data.slice(5, 7))} · ${esc(d.condicao)}</b><span>${Math.round(d.min)}°–${Math.round(d.max)}° · chuva ${d["chuva_%"] ?? "?"}%</span></div>`).join("") +
       `<div class="row"><span>fonte: ${esc(display.source)}</span></div>`;
+  }
+  if (k === "briefing") {
+    return (display.weather ? cardFor(display.weather) : "") +
+      `<div class="row"><span>lembretes de hoje</span></div>` + (display.reminders?.length ? display.reminders.map((r) => `<div class="row"><b>${esc(r.texto)}</b><span>${esc(r.quando)}</span></div>`).join("") : `<div class="row"><b>nenhum</b></div>`) +
+      (display.news?.length ? `<div class="row"><span>manchetes</span></div>` + display.news.map((n) => `<div><a href="#" data-url="${esc(n.link)}">${esc(n.title)}</a> <span class="muted">· ${esc(n.source)}</span></div>`).join("") : "");
   }
   if (k === "reminders") return (display.reminders || []).map((r) => `<div class="row"><b>${esc(r.texto)}</b><span>${esc(r.quando)} · ${esc(r.id)}</span></div>`).join("");
   return "";
