@@ -85,6 +85,12 @@ def main() -> int:
                   "" if first != "null" else "Instale uma voz pt-BR: Configurações → Hora e idioma → Fala → Adicionar vozes.")
         except Exception as e:  # noqa: BLE001
             check("Voz (TTS)", WARN, str(e)[:120])
+        kdir = s.path("data/models/kokoro")
+        kmodel = any((kdir / f).is_file() for f in ("kokoro-v1.0.int8.onnx", "kokoro-v1.0.onnx"))
+        kvoices = (kdir / "voices-v1.0.bin").is_file()
+        check("Kokoro (voz padrão)", OK if kmodel and kvoices and has("kokoro_onnx") else WARN,
+              "modelo e vozes presentes" if kmodel and kvoices else "modelo ausente",
+              "" if kmodel and kvoices and has("kokoro_onnx") else "pip install kokoro-onnx && python scripts/download_models.py kokoro")
         if s.tts.provider == "elevenlabs" or s.tts.elevenlabs_enabled:
             check("ElevenLabs", WARN, "habilitado — consome créditos da sua conta", "Desligue em [tts] se não quiser custos.")
 
@@ -100,6 +106,21 @@ def main() -> int:
         except Exception:  # noqa: BLE001
             check("Ollama", WARN, f"não respondeu em {s.llm.ollama.base_url}",
                   "Instale em ollama.com e rode: ollama pull " + s.llm.ollama.model + " (sem IA local: modo limitado).")
+
+        # Cérebro (Obsidian) e estudo autônomo
+        brain = s.path(s.obsidian.brain_path)
+        n_sk = len(list((brain / "Habilidades").glob("*.md"))) if (brain / "Habilidades").is_dir() else 0
+        check("Cérebro", OK, f"{brain} · {n_sk} habilidade(s)" + ("" if brain.exists() else " (criado ao iniciar)"),
+              "Opcional: abra essa pasta no Obsidian como cofre para ver o grafo.")
+        if s.obsidian.vault_path.strip():
+            uv = Path(s.obsidian.vault_path).expanduser()
+            check("Seu cofre Obsidian", OK if uv.is_dir() else FAIL, f"{uv} (somente leitura)",
+                  "" if uv.is_dir() else "Corrija [obsidian] vault_path em config/user.toml.")
+        lc = s.learning
+        check("Estudo autônomo", OK if lc.enabled else WARN,
+              f"{'ligado' if lc.enabled else 'desligado'} · janela {lc.window_start}–{lc.window_end} · ocioso {lc.idle_minutes} min"
+              f" · manter acordado: {'sim' if lc.keep_awake else 'não'}",
+              "Requer Ollama ativo, internet e o PC ligado sem suspender na janela (ver docs/CEREBRO.md).")
 
         roots = [r for r in s.security.allowed_roots if Path(r).expanduser().exists()]
         check("Pastas permitidas", OK if roots else WARN, f"{len(roots)} de {len(s.security.allowed_roots)} existem",
