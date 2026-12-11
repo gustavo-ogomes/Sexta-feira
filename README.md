@@ -15,6 +15,8 @@ Nome interno: **SEXTA-FEIRA** (proposta de nome definitivo: **ASTÉRIA**, ver `d
 Mais capturas em [`medias/`](medias/). Para ver o **briefing com notícias reais** (fotos e manchetes dos feeds,
 narrados pela voz) e gerar capturas dele, rode `python scripts/news_live_test.py` (detalhes em `medias/README.md`).
 
+> **Relatório técnico completo (arquitetura, tecnologias, segurança, testes, próximos passos): `docs/RELATORIO_TECNICO_COMPLETO.md`.**
+
 > O que funciona de verdade, o que foi testado e onde: `docs/STATUS_DO_PROJETO.md` e `docs/05_TESTES_E_LIMITACOES.md`.
 
 ## Destaques
