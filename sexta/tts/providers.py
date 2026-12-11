@@ -147,14 +147,22 @@ class WinRTTTS(TTSProvider):
             size = stream.size
             reader = DataReader(stream.get_input_stream_at(0))
             await reader.load_async(size)
-            return bytes(memoryview(reader.read_buffer(size)))
+            # A forma de copiar bytes varia entre versões do pywinrt: tenta as conhecidas.
+            try:
+                return bytes(memoryview(reader.read_buffer(size)))
+            except TypeError:
+                buf = bytearray(size)
+                reader.read_bytes(buf)
+                return bytes(buf)
 
         data = asyncio.run(run())
         with wave.open(io.BytesIO(data)) as w:
             sr, width, ch = w.getframerate(), w.getsampwidth(), w.getnchannels()
             frames = w.readframes(w.getnframes())
-        pcm = np.frombuffer(frames, dtype=np.int16 if width == 2 else np.int8).astype(np.float32)
-        pcm /= 32768.0 if width == 2 else 128.0
+        if width == 2:
+            pcm = np.frombuffer(frames, dtype="<i2").astype(np.float32) / 32768.0
+        else:  # WAV de 8 bits é sem sinal
+            pcm = (np.frombuffer(frames, dtype=np.uint8).astype(np.float32) - 128.0) / 128.0
         if ch > 1:
             pcm = pcm.reshape(-1, ch).mean(axis=1)
         return pcm, sr
