@@ -73,6 +73,11 @@
   de 0,12/0,22 s entre trechos; `scripts/voice_check.py` (RTF mediano 0,27, sem clipping).
 - Estudo: `format` com JSON Schema no Ollama; `keep_awake` opcional via `SetThreadExecutionState`.
 - Testes: roteador offline parametrizado (25 frases), briefing, esquema estruturado, agenda de keep-awake — 99 testes.
+- Inicialização cinematográfica: diagnóstico alinhado em colunas, barra de progresso com percentual e revelação
+  escalonada (painéis/barra/entrada só aparecem ao fim do boot; antes o texto se sobrepunha ao rótulo de estado).
+- Leitura de notícias: datas (`11/12/2026` → "11 de dezembro de 2026"; `até 15/12` só com contexto de data),
+  `US$`/`€`, escalas `mi`/`bi`/`tri`, sinal `+`, URLs lidas pelo domínio; frase "economia" adicionada à bancada
+  de voz (RTF 0,23, pico −1,4 dBFS, sem clipping). 100 testes; E2E com Kokoro real sem erros.
 - Documentação: README profissional com capturas (`docs/img/`), arquitetura atualizada, stack com licenças,
   `docs/VOZ.md` com medições e caminho para voz própria, pesquisa atualizada com fontes.
 

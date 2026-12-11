@@ -45,7 +45,7 @@ Futuro (pedido do usuário): treinar um modelo de voz próprio.
 laterais, clique para reouvir), notificações flutuantes, HUD com painéis de vidro, grade holográfica, moldura e
 leituras reais, gráfico de CPU/RAM, sons de interface sintetizados, modo de efeitos leves; voz com 1ª oração
 antecipada e pausas naturais; bancada `scripts/voice_check.py`; estudo com saída estruturada (Ollama) e opção
-`keep_awake`; doctor ampliado; documentação revisada (README com capturas, arquitetura, stack, voz, pesquisa); 99 testes.
+`keep_awake`; doctor ampliado; documentação revisada (README com capturas, arquitetura, stack, voz, pesquisa); boot cinematográfico; leitura natural de datas/moedas/URLs; 100 testes.
 
 ## Próximas tarefas
 1. **Próxima tarefa exata:** no Windows, rodar `scripts\install_windows.bat` → `python scripts\doctor.py` → corrigir

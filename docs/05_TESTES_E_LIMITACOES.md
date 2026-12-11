@@ -1,7 +1,7 @@
 # 05 — Testes e limitações
 
 Ambiente de desenvolvimento: contêiner Linux sem áudio, sem Windows e com rede restrita a registros de pacotes.
-Por isso cada item abaixo diz **como** foi verificado. Suíte automatizada: **99 testes** (`python -m pytest`, ~9 s),
+Por isso cada item abaixo diz **como** foi verificado. Suíte automatizada: **100 testes** (`python -m pytest`, ~9 s),
 compilação verificada também em Python 3.11 (`python3.11 -m compileall sexta scripts tests`).
 
 ## Legenda
