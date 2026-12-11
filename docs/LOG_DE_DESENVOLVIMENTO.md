@@ -37,4 +37,5 @@
 - Código verificado também com `python3.11 -m compileall` (versão mínima suportada).
 - `scripts/doctor.py`: diagnóstico somente leitura (Python, dependências, microfone, Vosk, Whisper, vozes, Ollama,
   pastas, Spotify), chamado ao fim do instalador. Chips de IA/voz abrem o painel Sistema; botão "conectar Spotify".
+- `screenshot` usa os atalhos nativos do Windows (o assistente não grava arquivos); limite de 60 MB para PDF/DOCX.
 - 55 testes automatizados passando.

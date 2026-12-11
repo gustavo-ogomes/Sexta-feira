@@ -185,6 +185,8 @@ class ReadFile(Tool):
         limit = ctx.settings.security.max_read_bytes
         ext = p.suffix.lower()
         if ext in DOC_EXT:
+            if p.stat().st_size > 60 * 1024 * 1024:
+                return ToolResult(False, f"{p.name} é grande demais para leitura (limite de 60 MB).")
             try:
                 text = await asyncio.to_thread(_extract_doc, p, limit)
             except ImportError:

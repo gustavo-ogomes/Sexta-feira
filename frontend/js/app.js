@@ -13,7 +13,7 @@ const TOOL_LABEL = { open_app: "Abrir aplicativo", close_app: "Fechar aplicativo
   list_processes: "Processos", get_datetime: "Data e hora", media_control: "Controle de mídia", set_volume: "Volume", set_autostart: "Inicialização automática",
   find_files: "Buscar arquivos", read_file: "Ler arquivo", file_info: "Informações do arquivo", create_folder: "Criar pasta", write_text_file: "Salvar arquivo",
   move_file: "Mover arquivo", delete_file: "Excluir arquivo", plan_organize_folder: "Planejar organização", apply_organize_plan: "Organizar pasta",
-  web_search: "Pesquisa na web", read_webpage: "Ler página", wikipedia: "Wikipédia", get_news: "Notícias", play_music: "Tocar música", set_reminder: "Lembrete", list_reminders: "Lembretes", cancel_reminder: "Cancelar lembrete", weather: "Previsão do tempo", window_control: "Janelas", daily_briefing: "Resumo do dia",
+  web_search: "Pesquisa na web", read_webpage: "Ler página", wikipedia: "Wikipédia", get_news: "Notícias", play_music: "Tocar música", set_reminder: "Lembrete", list_reminders: "Lembretes", cancel_reminder: "Cancelar lembrete", weather: "Previsão do tempo", window_control: "Janelas", daily_briefing: "Resumo do dia", screenshot: "Captura de tela",
   spotify_connect: "Conectar Spotify", memory_save: "Guardar memória", memory_search: "Buscar memória", memory_forget: "Apagar memória", ui_mode: "Interface" };
 
 const scene = new CoreScene($("#scene"));

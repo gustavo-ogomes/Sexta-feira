@@ -90,6 +90,8 @@ def route(text: str) -> ToolCall | None:
         return ToolCall("ui_mode", {"mode": "full"})
     if re.search(r"^(esconda|esconde|minimiza|minimize|oculta|oculte)( a janela| a interface)?$", t):
         return ToolCall("ui_mode", {"mode": "hide"})
+    if re.search(r"\b(tire|tira|faca|faz|capture|captura)\b.*\b(print|captura de tela|screenshot)\b|^(print|captura de tela)$", t):
+        return ToolCall("screenshot", {"mode": "snip" if re.search(r"\b(recorte|area|parte|regiao)\b", t) else "full"})
     if re.search(r"\b(mostre|mostra|mostrar|ver) (a )?area de trabalho\b|\bminimiz\w* tudo\b", t):
         return ToolCall("window_control", {"action": "show_desktop"})
     if re.search(r"\b(quais|liste|lista|listar) (as )?janelas\b|\bjanelas abertas\b", t):

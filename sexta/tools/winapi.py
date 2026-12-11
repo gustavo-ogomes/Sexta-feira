@@ -190,3 +190,16 @@ def show_desktop() -> None:
     user32.keybd_event(0x44, 0, 0, 0)
     user32.keybd_event(0x44, 0, 2, 0)
     user32.keybd_event(0x5B, 0, 2, 0)
+
+
+def hotkey(*vks: int) -> None:
+    """Pressiona uma combinação (ex.: Win+Shift+S) com keybd_event."""
+    if not IS_WIN:
+        raise NotSupported
+    import ctypes
+
+    user32 = ctypes.windll.user32
+    for vk in vks:
+        user32.keybd_event(vk, 0, 0, 0)
+    for vk in reversed(vks):
+        user32.keybd_event(vk, 0, 2, 0)

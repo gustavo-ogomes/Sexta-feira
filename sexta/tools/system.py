@@ -148,6 +148,31 @@ class MediaControl(Tool):
         return ToolResult(True, labels[args.action])
 
 
+class ScreenshotArgs(Args):
+    mode: Literal["full", "snip"] = Field("full", description="full = tela inteira salva em Imagens\\Capturas de Tela; "
+                                                              "snip = abre a ferramenta de recorte do Windows")
+
+
+class Screenshot(Tool):
+    name = "screenshot"
+    description = ("Captura de tela pelo próprio Windows: tela inteira (salva em Imagens > Capturas de Tela) ou "
+                   "recorte de uma área (Win+Shift+S).")
+    Args = ScreenshotArgs
+    risk = RiskLevel.LOW
+    platforms = ("win32",)
+
+    async def run(self, args: ScreenshotArgs, ctx: ToolContext) -> ToolResult:
+        await ctx.bus.publish("window.mode", {"mode": "hide"})   # não aparecer na captura
+        await asyncio.sleep(0.6)
+        if args.mode == "snip":
+            await asyncio.to_thread(winapi.hotkey, 0x5B, 0x10, 0x53)    # Win+Shift+S
+            return ToolResult(True, "Ferramenta de recorte aberta. Selecione a área.")
+        await asyncio.to_thread(winapi.hotkey, 0x5B, 0x2C)              # Win+PrtSc
+        await asyncio.sleep(0.8)
+        await ctx.bus.publish("window.mode", {"mode": "show"})
+        return ToolResult(True, "Captura salva em Imagens, Capturas de Tela.")
+
+
 class VolumeArgs(Args):
     level: int = Field(..., ge=0, le=100)
 
@@ -201,4 +226,4 @@ class SetAutostart(Tool):
         return ToolResult(True, "Inicialização automática " + ("ativada." if args.enabled else "desativada."))
 
 
-TOOLS = [SystemInfo(), DiskUsage(), ListProcesses(), DateTime(), MediaControl(), SetVolume(), SetAutostart()]
+TOOLS = [SystemInfo(), DiskUsage(), ListProcesses(), DateTime(), MediaControl(), SetVolume(), SetAutostart(), Screenshot()]
