@@ -36,7 +36,9 @@ const ui = { state: "booting", streaming: null, voice: {}, layout: "conversation
 
 // ------------------------------------------------------------------ inicialização visual
 const bootSteps = ["NÚCLEO", "MEMÓRIA", "FERRAMENTAS", "PERMISSÕES", "VOZ", "REDE"];
-function bootSequence(hello) {
+function bootSequence(hello, ms = 2500, sub = "Inicializando sistemas") {
+  ui.hello = hello;
+  $(".boot-sub").textContent = sub;
   const list = $("#boot-list"); list.innerHTML = "";
   const status = {
     "NÚCLEO": ["online", true], "MEMÓRIA": ["online", true], "FERRAMENTAS": [`${hello.tools?.length || 0} disponíveis`, true],
@@ -46,18 +48,28 @@ function bootSequence(hello) {
   };
   bootSteps.forEach((s, i) => {
     const li = document.createElement("li");
-    li.style.animationDelay = `${0.15 + i * 0.18}s`;
+    li.style.animationDelay = `${(0.15 + i * 0.18) * ms / 2500}s`;
     const [txt, ok] = status[s];
     li.innerHTML = `<span>${s}</span><b class="${ok ? "" : "warn"}">${esc(txt)}</b>`;
     list.append(li);
   });
   const pct = $("#boot-pct"), t0 = performance.now();
   (function tick(t) {
-    const k = Math.min(1, (t - t0) / 2200), v = Math.round(100 * (1 - Math.pow(1 - k, 3)));
+    const k = Math.min(1, (t - t0) / (ms - 300)), v = Math.round(100 * (1 - Math.pow(1 - k, 3)));
     pct.textContent = String(v).padStart(3, "0") + "%";
     if (k < 1) requestAnimationFrame(tick);
   })(t0);
-  setTimeout(() => document.body.classList.remove("booting"), 2500);
+  setTimeout(() => document.body.classList.remove("booting"), ms);
+}
+
+// Painel estava oculto na bandeja (segundo plano) e foi chamado: sequência curta de "despertar".
+function revealSequence() {
+  if (!ui.hello || document.body.classList.contains("booting")) return;
+  document.body.classList.add("booting", "waking");
+  scene.boot = 0;
+  sfx.play("wake");
+  bootSequence(ui.hello, 1700, "Despertando");
+  setTimeout(() => document.body.classList.remove("waking"), 2600);
 }
 
 // ------------------------------------------------------------------ relógio
@@ -294,8 +306,22 @@ $("#set-sfx").checked = localStorage.getItem("sexta.sfx") !== "0";
 $("#set-sfx").onchange = (e) => { sfx.set(e.target.checked); if (e.target.checked) sfx.play("confirm"); };
 $("#set-lowfx").onchange = (e) => { document.body.classList.toggle("lowfx", e.target.checked); localStorage.setItem("sexta.lowfx", e.target.checked ? "1" : "0"); };
 $("#set-barge").onchange = (e) => link.send("ui.setting", { key: "barge_in", value: e.target.checked });
+$("#set-voice").onchange = (e) => link.send("ui.voice", { voice: e.target.value });
+$("#set-preset").onchange = (e) => link.send("ui.voice", { preset: e.target.value });
+$("#voice-test").onclick = () => link.send("ui.voice.test");
+$("#set-autostart").onchange = (e) => link.send("ui.autostart", { enabled: e.target.checked });
+function renderVoiceOpts(v) {
+  if (!v) return;
+  const fill = (sel, list, cur) => {
+    sel.innerHTML = list.map((o) => `<option value="${esc(o.id)}">${esc(o.label)}</option>`).join("");
+    sel.value = cur;
+  };
+  fill($("#set-voice"), v.voices || [], v.voice); fill($("#set-preset"), v.presets || [], v.preset);
+  $("#row-autostart").hidden = !v.autostart_supported; $("#set-autostart").checked = !!v.autostart;
+}
 link.on("status", (d) => {
   $("#set-speech").checked = d.settings.speech; $("#set-barge").checked = d.settings.barge_in;
+  renderVoiceOpts(d.voice_opts);
   const dot = (ok) => `<i class="dot ${ok ? "ok" : "off"}"></i>`;
   const row = (k, v, ok) => `<div class="srow">${ok === undefined ? "" : dot(ok)}<b>${esc(k)}</b><span>${esc(v)}</span></div>`;
   const v = d.voice;
@@ -413,6 +439,7 @@ link.on("tool.finished", (d) => {
 });
 link.on("activity", (d) => { $("#state-detail").textContent = d.text; });
 link.on("activation", () => { setLayout(ui.layout); });
+link.on("window.reveal", revealSequence);
 
 // ------------------------------------------------------------------ entrada do usuário
 $("#form").addEventListener("submit", (e) => {

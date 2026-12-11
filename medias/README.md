@@ -10,6 +10,9 @@ em editor de imagem.
 | `03_confirmacao.jpg` | Autorização de ação sensível: aplicativo, processos, consequência, **Cancelar**/**Autorizar** e prazo (expira = negado). |
 | `04_mapa_neural.jpg` | Mapa neural do cérebro (habilidades, temas e notas do Obsidian ligados como neurônios). |
 | `05_habilidades.jpg` | Aba de habilidades aprendidas no estudo autônomo, com revisão e aprovação. |
+| `06_tema_escuro.png` | Tema azul-escuro com grade e núcleo de fios de energia (padrão). |
+| `07_ajustes_de_voz.png` | Painel Sistema: escolha da voz neural, do timbre ("IA acolhedora") e "iniciar com o Windows". |
+| `08_despertar.png` | Animação de despertar quando o painel é chamado a partir da bandeja (segundo plano). |
 
 ## Notícias reais
 

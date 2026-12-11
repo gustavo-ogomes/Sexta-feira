@@ -28,7 +28,9 @@ class DesktopShell:
         self.window = None
         self.tray = None
         self.mode = "normal"
+        self.visible = start_mode != "hidden"
         self._quitting = False
+        self._lock = threading.Lock()
 
     # -------------------------------------------------------------- núcleo
     def _core(self, coro) -> None:
@@ -43,12 +45,18 @@ class DesktopShell:
         w = self.window
         if w is None:
             return
+        with self._lock:
+            self._apply(w, mode)
+
+    def _apply(self, w, mode: str) -> None:
+        was_hidden = not self.visible
         try:
             if mode == "show":
                 w.show()
                 w.restore()
             elif mode == "hide":
                 w.hide()
+                self.visible = False
             elif mode == "compact":
                 if self.mode == "fullscreen":
                     w.toggle_fullscreen()
@@ -78,7 +86,12 @@ class DesktopShell:
                 w.minimize()
             elif mode == "quit":
                 self.quit()
-            self.app.bus.emit("window.state", {"mode": self.mode, "on_top": bool(getattr(w, "on_top", False))})
+            if mode in ("show", "compact", "normal", "conversation", "full"):
+                self.visible = True
+                if was_hidden:     # estava oculta na bandeja: a interface toca a animação de despertar
+                    self.app.bus.emit("window.reveal", {"mode": mode})
+            self.app.bus.emit("window.state", {"mode": self.mode, "on_top": bool(getattr(w, "on_top", False)),
+                                               "visible": self.visible})
         except Exception:  # noqa: BLE001
             log.exception("Falha ao aplicar modo de janela %s", mode)
 
@@ -174,7 +187,7 @@ class DesktopShell:
     def _on_closing(self) -> bool:
         if self._quitting:
             return True
-        threading.Thread(target=self.window.hide, daemon=True).start()   # fechar = ocultar na bandeja
+        threading.Thread(target=self.apply_mode, args=("hide",), daemon=True).start()   # fechar = ocultar na bandeja
         return False
 
     def quit(self) -> None:

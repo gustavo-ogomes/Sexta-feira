@@ -16,18 +16,18 @@
   --f-title: Rajdhani, "Segoe UI", sans-serif; --f-body: "Exo 2", "Segoe UI", sans-serif; --f-mono: "JetBrains Mono", Consolas, monospace;
   --left-w: 270px; --right-w: 360px; --top-h: 64px; --ease: cubic-bezier(.2, .8, .2, 1);
 }
-body[data-theme="azul"] { --bg-0: #06123f; --bg-1: #0b1d5c; --cyan: #7cc4ff; --ice: #eef7ff; --blue: #3d7dff; --text: #dbe9ff; --muted: #8ea6d6;
+body[data-theme="azul"] { --bg-0: #010720; --bg-1: #041040; --cyan: #7cc4ff; --ice: #eef7ff; --blue: #3d7dff; --text: #dbe9ff; --muted: #8ea6d6;
   --line: rgba(150, 200, 255, .2); --line-2: rgba(160, 210, 255, .42); --glass: rgba(90, 140, 255, .09); --glass-2: rgba(110, 160, 255, .14); }
 body[data-theme="azul"] .holo-grid { display: none; }
 body[data-theme="azul"] .state-label { background: none; text-shadow: 0 0 12px rgba(150,210,255,.8); }
-body[data-theme="azul"] .panel { background: linear-gradient(160deg, rgba(40, 80, 200, .22), rgba(12, 30, 110, .28)) !important; }
+body[data-theme="azul"] .panel { background: linear-gradient(160deg, rgba(16, 40, 128, .22), rgba(3, 10, 50, .36)) !important; }
 body[data-theme="azul"] .panel, body[data-theme="azul"] .gwin, body[data-theme="azul"] .toast {
-  background: linear-gradient(160deg, rgba(22, 48, 140, .78), rgba(7, 18, 72, .86)); border-color: rgba(140, 195, 255, .38);
+  background: linear-gradient(160deg, rgba(8, 22, 78, .8), rgba(2, 7, 34, .92)); border-color: rgba(120, 175, 255, .3);
   box-shadow: 0 0 0 1px rgba(90, 160, 255, .12), 0 0 28px rgba(70, 140, 255, .22), 0 18px 40px rgba(0, 0, 30, .45); }
-body[data-theme="azul"] #boot { background: radial-gradient(ellipse at center, rgba(20, 60, 180, .55), #06123f 72%); }
+body[data-theme="azul"] #boot { background: radial-gradient(ellipse at center, rgba(10, 32, 112, .5), #010720 72%); }
 body[data-theme="ambar"] { --accent: var(--cyan); --cyan: #ffa840; --ice: #fff1de; --line: rgba(255, 190, 120, .16); --line-2: rgba(255, 190, 120, .32); --glass: rgba(255, 180, 110, .05); --glass-2: rgba(255, 180, 110, .085); --text: #f5e6d3; --muted: #a3896f; }
 body[data-theme="carmesim"] { --accent: var(--cyan); --cyan: #ff4a52; --ice: #ffe3e3; --line: rgba(255, 120, 120, .16); --line-2: rgba(255, 120, 120, .32); --glass: rgba(255, 110, 110, .05); --glass-2: rgba(255, 110, 110, .085); --text: #f5d9d9; --muted: #a37373; }
-#set-theme, #set-orb { background: var(--bg-1); color: var(--text); border: 1px solid var(--line-2); border-radius: 6px; padding: 3px 6px; font: 400 12px var(--f-body); margin-left: auto; }
+#set-theme, #set-orb, #set-voice, #set-preset { background: var(--bg-1); color: var(--text); border: 1px solid var(--line-2); border-radius: 6px; padding: 3px 6px; font: 400 12px var(--f-body); margin-left: auto; }
 body[data-state="listening"] { --accent: var(--cyan); }
 body[data-state="processing"] { --accent: var(--amber); }
 body[data-state="searching"] { --accent: var(--mint); }
@@ -509,3 +509,10 @@ body.lowfx .holo-grid { animation: none; display: none; }
 .bf-steps span { font: 600 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; padding: 5px 12px; border: 1px solid var(--line-2); border-radius: 6px; color: var(--muted);
   animation: stepOn 2.4s calc(var(--i) * .6s) infinite; }
 @keyframes stepOn { 0%, 100% { background: transparent; color: var(--muted); } 15%, 40% { background: rgba(120,190,255,.25); color: var(--ice); border-color: var(--cyan); } }
+#voice-test { margin-left: 8px; padding: 2px 10px; font-size: 11px; }
+/* Despertar (painel chamado a partir da bandeja): anéis de onda saindo do núcleo */
+body.waking #boot::before, body.waking #boot::after { content: ""; position: absolute; left: 50%; top: 45%; width: 40px; height: 40px;
+  margin: -20px 0 0 -20px; border-radius: 50%; border: 2px solid var(--cyan); box-shadow: 0 0 24px var(--cyan); animation: wakeRing 1.6s var(--ease) both; }
+body.waking #boot::after { animation-delay: .35s; }
+@keyframes wakeRing { from { transform: scale(.2); opacity: .9; } to { transform: scale(18); opacity: 0; } }
+body.reduce-motion.waking #boot::before, body.reduce-motion.waking #boot::after { animation: none; display: none; }

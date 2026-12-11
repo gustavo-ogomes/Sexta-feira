@@ -58,29 +58,44 @@ class STTCfg(_M):
 
 class FXCfg(_M):
     enabled: bool = True
-    ring_mod_hz: float = 32.0
-    ring_mix: float = 0.10
-    chorus_ms: float = 9.0
-    chorus_mix: float = 0.18
-    reverb_mix: float = 0.10
-    highpass_hz: float = 110.0
+    preset: str = "ia_acolhedora"   # ia_acolhedora | holograma | natural | personalizado
+    # Campos usados só com preset = "personalizado":
+    highpass_hz: float = 90.0
+    warmth_db: float = 1.5
+    presence_db: float = 2.5
+    air_db: float = 1.5
+    comp_ratio: float = 2.2
+    chorus_ms: float = 11.0
+    chorus_mix: float = 0.11
+    shimmer_mix: float = 0.05
+    reverb_mix: float = 0.07
 
 
 class TTSCfg(_M):
-    provider: str = "kokoro"
-    fallback: list[str] = Field(default_factory=lambda: ["winrt", "sapi", "null"])
-    voice: str = "pf_dora"
+    provider: str = "edge"
+    fallback: list[str] = Field(default_factory=lambda: ["gemini", "winrt", "kokoro", "sapi", "null"])
+    voice: str = "pt-BR-ThalitaMultilingualNeural"
     rate: float = 1.0
+    pitch_hz: int = -4              # edge: tom um pouco mais grave soa mais "assistente"
     volume: float = 0.9
     speak: bool = True             # False: responde só com texto (ajustável no painel Sistema)
     elevenlabs_enabled: bool = False
+    gemini_model: str = "gemini-2.5-flash-preview-tts"
+    gemini_voice: str = "Aoede"
+    gemini_style: str = ("Fale em português do Brasil como uma assistente de inteligência artificial calorosa, "
+                         "serena e confiante, com ritmo natural")
     fx: FXCfg = Field(default_factory=FXCfg)
 
 
 class OllamaCfg(_M):
     base_url: str = "http://127.0.0.1:11434"
-    model: str = "qwen3:8b"
-    keep_alive: str = "15m"
+    model: str = "qwen3.5:4b"
+    keep_alive: str = "30m"
+    # Se o modelo acima não estiver instalado, usa o primeiro desta lista que estiver:
+    candidates: list[str] = Field(default_factory=lambda: ["qwen3.5:9b", "qwen3.5:4b", "qwen3:8b", "qwen3:4b",
+                                                           "qwen3:14b", "llama3.1:8b"])
+    autostart: bool = True          # inicia o servidor do Ollama (oculto) se estiver instalado e parado
+    warmup: bool = True             # pré-carrega o modelo na inicialização
 
 
 class OpenAICompatCfg(_M):
@@ -166,6 +181,7 @@ class UICfg(_M):
     host: str = "127.0.0.1"
     port: int = 0
     start_mode: str = "full"
+    auto_hide_minutes: float = 3.0     # em espera por N min → o painel volta para a bandeja (0 = nunca)
     always_on_top: bool = False
     reduce_motion: bool = False
 
@@ -257,7 +273,7 @@ def secret(name: str) -> str:
     return os.environ.get(name, "").strip()
 
 
-UI_OVERRIDE_KEYS = {("activation", "barge_in"), ("tts", "speak")}
+UI_OVERRIDE_KEYS = {("activation", "barge_in"), ("tts", "speak"), ("tts", "provider"), ("tts", "voice"), ("tts", "fx")}
 
 
 def overrides_path(root: Path, user_file: Path | None = None) -> Path:
@@ -274,6 +290,10 @@ def save_overrides(p: Path, values: dict[str, dict[str, Any]]) -> Path:
             cur = {}
     for sec, vals in values.items():
         for k, v in vals.items():
+            if (sec, k) == ("tts", "fx"):
+                v = {"preset": str(v.get("preset", ""))} if isinstance(v, dict) else None
+                if not v:
+                    continue
             if (sec, k) in UI_OVERRIDE_KEYS:
                 cur.setdefault(sec, {})[k] = v
     p.parent.mkdir(parents=True, exist_ok=True)

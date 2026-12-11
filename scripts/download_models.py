@@ -74,5 +74,11 @@ def kokoro() -> None:
 
 if __name__ == "__main__":
     targets = [a for a in sys.argv[1:] if not a.startswith("--")] or ["vosk", "kokoro"]
+    failed = []
     for t in targets:
-        {"vosk": vosk, "whisper": whisper, "piper": piper, "kokoro": kokoro}[t]()
+        try:
+            {"vosk": vosk, "whisper": whisper, "piper": piper, "kokoro": kokoro}[t]()
+        except Exception as e:  # noqa: BLE001 — um download com falha não impede os demais
+            failed.append(t)
+            print(f"✗ {t}: {e}. Tente de novo mais tarde:  python scripts/download_models.py {t}")
+    sys.exit(1 if failed else 0)

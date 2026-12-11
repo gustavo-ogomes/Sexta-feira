@@ -1,4 +1,8 @@
-"""Ponto de entrada: python -m sexta [--browser | --no-window] [--standby] [--no-voice] [--port N]."""
+"""Ponto de entrada: python -m sexta [--browser | --no-window] [--standby] [--no-voice] [--port N].
+
+--standby: inicia oculta (só o ícone na bandeja); o painel abre com "Sexta-feira, hora de trabalhar",
+o atalho de teclado, o ícone da bandeja ou o atalho do Menu Iniciar.
+"""
 from __future__ import annotations
 
 import argparse
@@ -29,6 +33,11 @@ def parse_args(argv=None) -> argparse.Namespace:
 def main(argv=None) -> None:
     args = parse_args(argv)
     settings = load_settings()
+    # Instância única: já está rodando (ex.: em segundo plano desde o login)? Só pede para mostrar o painel.
+    from .shell import instance
+
+    if not args.no_window and instance.signal(settings.path("data/instance.json"), "ping" if args.standby else "show"):
+        return
     if args.port is not None:
         settings.ui.port = args.port
     app = SextaApp(settings, Options(voice=not args.no_voice, prefetch=not args.no_prefetch))

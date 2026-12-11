@@ -30,6 +30,11 @@ YES_RE = re.compile(r"^(sim|quero|claro|pode|pode sim|por favor|com certeza|mand
 NO_RE = re.compile(r"^(nao|agora nao|depois|dispenso|negativo|nao obrigado|deixa)\b")
 CONFIRM_RE = re.compile(r"^(confirmo|autorizo|confirmar|autorizado|pode executar|sim confirmo)\b")
 DENY_RE = re.compile(r"^(nao autorizo|negar|nego|cancela|cancelar|nao)\b")
+CONTINUE_RE = re.compile(r"^(pode )?(continue|continua|continuar|prossiga|prossegue|segue|siga|termine|termina|terminar)"
+                         r"( falando| de falar| o que estava (falando|dizendo)| por favor)?$"
+                         r"|^(onde|aonde) (voce|vc) (parou|estava)\b"
+                         r"|^o que (voce|vc) (estava|tava) (falando|dizendo)\b")
+RESUME_TTL = 15 * 60
 
 
 class Orchestrator:
@@ -49,12 +54,16 @@ class Orchestrator:
         self.voice = None                 # VoiceInput, atribuído pelo app quando o microfone está disponível
         self.learner = None               # Learner (aprendizado autônomo), atribuído pelo app
         self.armed = settings.activation.arming_scope == "never"
+        self.resume_text = ""                 # fala interrompida que ainda pode ser retomada ("pode continuar")
+        self.resume_at = 0.0
+        self.cancelled_request = ""           # pedido interrompido antes de a resposta ficar pronta
         self.pending_offer: str | None = None
         self.conversation_id: int | None = None
         self.last_interaction: float | None = memory.kv_get("last_interaction")
         self._task: asyncio.Task | None = None
         self._turn: Turn | None = None
         self._idle_task: asyncio.Task | None = None
+        self._hide_task: asyncio.Task | None = None
         if settings.activation.arming_scope == "day" and memory.kv_get("armed_day") == dt.date.today().isoformat():
             self.armed = True
 
@@ -100,6 +109,8 @@ class Orchestrator:
         first = not self.armed
         if first:
             self._arm()
+        if self._hide_task:
+            self._hide_task.cancel()
         await self.bus.publish("window.mode", {"mode": "show"})
         await self.bus.publish("activation", {"source": source, "first": first, "phrase": phrase})
         hours = (time.time() - self.last_interaction) / 3600 if self.last_interaction else None
@@ -170,6 +181,8 @@ class Orchestrator:
         if STOP_RE.match(n):
             await self.stop()
             return
+        if CONTINUE_RE.match(n) and await self.resume(source):
+            return
         if self.permissions.pending:
             if CONFIRM_RE.match(n) and self.permissions.resolve_latest_by_voice(True):
                 return
@@ -212,7 +225,8 @@ class Orchestrator:
         try:
             reply = await self.agent.respond(turn, conv, on_state)
         except asyncio.CancelledError:
-            self.memory.add_message(conv, "assistant", "(interrompido)")
+            self.memory.add_message(conv, "assistant", "(interrompido antes de responder)", {"interrupted": True})
+            self.cancelled_request = turn.user_text
             raise
         except ProviderError as e:
             await self.error(str(e))
@@ -225,6 +239,7 @@ class Orchestrator:
             if early:
                 early.close()
         self.memory.add_message(conv, "assistant", reply)
+        self.cancelled_request = ""
         if self.learner is not None and GAP_RE.search(reply[:400]):
             self.learner.add_gap(turn.user_text)   # lacuna: vira tema de estudo na próxima sessão
         await self.bus.publish("assistant.message", {"id": turn.id, "text": reply,
@@ -232,8 +247,16 @@ class Orchestrator:
         limit = 420 if turn.source == "voice" else 260
         rest = reply
         if early and early.spoken:
-            if not await early.wait():
-                return                         # fala inicial interrompida: não continua
+            tail = reply[len(early.spoken):] if reply.startswith(early.spoken) else ""
+            try:
+                ok = await early.wait()
+            except asyncio.CancelledError:
+                self._set_resume(f"{self.speaker.remainder} {tail}")
+                raise
+            if not ok:
+                # fala inicial interrompida: guarda o que faltou (o trecho cortado + o resto da resposta)
+                self._set_resume(f"{self.speaker.remainder} {tail}")
+                return
             if reply.startswith(early.spoken):
                 rest = reply[len(early.spoken):]
                 limit = max(0, limit - len(early.spoken))
@@ -388,11 +411,62 @@ class Orchestrator:
             else:
                 self.voice.mode = "idle"      # não escuta a própria voz
         await self.set_state(S.SPEAKING)
-        return await self.speaker.say(text)
+        try:
+            ok = await self.speaker.say(text)
+        except asyncio.CancelledError:
+            if self.speaker.remainder and kind not in ("greeting", "ack"):
+                self._set_resume(self.speaker.remainder)
+            raise
+        if not ok and self.speaker.remainder and kind not in ("greeting", "ack"):
+            self._set_resume(self.speaker.remainder)
+        return ok
+
+    def _set_resume(self, text: str) -> None:
+        text = " ".join(text.split())
+        if text:
+            self.resume_text, self.resume_at = text, time.time()
+
+    async def resume(self, source: str) -> bool:
+        """"Pode continuar": retoma a fala interrompida (ou refaz o pedido cortado antes da resposta).
+        Funciona sem modelo de IA — o texto que faltava fica guardado aqui."""
+        if self.resume_text and time.time() - self.resume_at < RESUME_TTL:
+            text, self.resume_text = self.resume_text, ""
+            if self.busy():
+                await self.stop(silent=True)
+            self._touch()
+            if await self.say(text, kind="reply"):
+                await self.after_reply(source)
+            return True
+        if self.cancelled_request:
+            req, self.cancelled_request = self.cancelled_request, ""
+            if self.busy():
+                await self.stop(silent=True)
+            self._touch()
+            turn = Turn(req, source)
+            self._turn = turn
+            self._task = asyncio.get_running_loop().create_task(self._run_turn(turn))
+            return True
+        return False
 
     async def go_standby(self) -> None:
         await self.set_state(S.STANDBY)
         self._resume_wake()
+        self._schedule_hide()
+
+    def _schedule_hide(self) -> None:
+        """Em espera por alguns minutos: o painel volta discretamente para a bandeja (continua ouvindo)."""
+        minutes = self.settings.ui.auto_hide_minutes
+        if self._hide_task:
+            self._hide_task.cancel()
+        if minutes <= 0:
+            return
+
+        async def hide() -> None:
+            await asyncio.sleep(minutes * 60)
+            if self.state.state == S.STANDBY and not self.busy() and not self.permissions.pending:
+                await self.bus.publish("window.mode", {"mode": "hide"})
+
+        self._hide_task = asyncio.get_running_loop().create_task(hide())
 
     async def error(self, message: str) -> None:
         await self.set_state(S.ERROR, message)

@@ -188,17 +188,17 @@ export class CoreScene {
     if (this.gridKey === key && this.grid) return this.grid;
     const c = document.createElement("canvas"); c.width = this.w; c.height = this.h;
     const q = c.getContext("2d"), step = 34;
-    q.strokeStyle = "rgba(160,205,255,0.13)"; q.lineWidth = 1;
+    q.strokeStyle = "rgba(150,195,255,0.09)"; q.lineWidth = 1;
     q.beginPath();
     for (let x = (this.w / 2) % step; x < this.w; x += step) { q.moveTo(x + 0.5, 0); q.lineTo(x + 0.5, this.h); }
     for (let y = (this.h / 2) % step; y < this.h; y += step) { q.moveTo(0, y + 0.5); q.lineTo(this.w, y + 0.5); }
     q.stroke();
-    q.strokeStyle = "rgba(180,220,255,0.2)"; q.beginPath();     // linhas mestras a cada 5 células
+    q.strokeStyle = "rgba(170,210,255,0.15)"; q.beginPath();     // linhas mestras a cada 5 células
     for (let x = (this.w / 2) % (step * 5); x < this.w; x += step * 5) { q.moveTo(x + 0.5, 0); q.lineTo(x + 0.5, this.h); }
     for (let y = (this.h / 2) % (step * 5); y < this.h; y += step * 5) { q.moveTo(0, y + 0.5); q.lineTo(this.w, y + 0.5); }
     q.stroke();
     const v = q.createRadialGradient(this.w / 2, this.h / 2, Math.min(this.w, this.h) * 0.3, this.w / 2, this.h / 2, Math.max(this.w, this.h) * 0.75);
-    v.addColorStop(0, "rgba(4,10,40,0)"); v.addColorStop(1, "rgba(3,8,32,0.55)");
+    v.addColorStop(0, "rgba(2,6,28,0)"); v.addColorStop(1, "rgba(1,4,20,0.65)");
     q.fillStyle = v; q.fillRect(0, 0, this.w, this.h);
     this.grid = c; this.gridKey = key;
     return c;
@@ -337,7 +337,7 @@ export class CoreScene {
     const motion = this.reduce ? 0.35 : 1;
     // Fundo
     const bg = g.createRadialGradient(w * 0.5, h * 0.45, 0, w * 0.5, h * 0.45, Math.max(w, h) * 0.8);
-    if (this.blue) { bg.addColorStop(0, "#1844b8"); bg.addColorStop(0.5, "#0d2a86"); bg.addColorStop(1, "#06123f"); }
+    if (this.blue) { bg.addColorStop(0, "#0b2470"); bg.addColorStop(0.5, "#05134a"); bg.addColorStop(1, "#010720"); }
     else { bg.addColorStop(0, "#081521"); bg.addColorStop(0.55, "#040a12"); bg.addColorStop(1, "#020408"); }
     g.fillStyle = bg; g.fillRect(0, 0, w, h);
     if (this.blue) g.drawImage(this.gridSprite(), 0, 0, w, h);

@@ -27,6 +27,7 @@ from .news.aggregator import NewsAggregator
 from .security.paths import PathGuard
 from .security.permissions import PermissionManager
 from .server.app import UIServer
+from .shell import instance
 from .tools import all_tools, winapi
 from .brain.learner import Learner
 from .brain.skills import SkillStore
@@ -37,6 +38,8 @@ from .tools.registry import ToolRegistry
 from .tools.productivity import ReminderScheduler
 from .tools.spotify import SpotifyClient
 from .tools.system import disks, snapshot
+from .tts.fx import PRESET_LABELS, PRESETS
+from .tts.providers import EDGE_VOICES, provider_chain
 from .tts.speaker import Speaker
 from .voice import engines
 from .web.search import WebSearch
@@ -118,15 +121,36 @@ class SextaApp:
         self.server.handler = self.handle_ui
         self.server.on_connect = self.on_connect
         await self.server.start()
+        self.server.control = self._control_action
+        instance.write(s.path("data/instance.json"), self.server.port, self.server.control_token)
         if self.options.voice:
             self._tasks.append(asyncio.create_task(self.setup_voice()))
         if self.options.prefetch and s.news.prefetch_on_start:
             self._tasks.append(asyncio.create_task(self._prefetch()))
         if self.options.telemetry:
             self._tasks.append(asyncio.create_task(self._telemetry()))
-        self._tasks.append(asyncio.create_task(self.agent.pick_provider()))
+        self._tasks.append(asyncio.create_task(self._warm_brain()))
         await self.state.set(S.STANDBY, "boot")
         self.ready.set()
+
+    async def _control_action(self, action: str) -> None:
+        """Pedido de outra execução (atalho do Menu Iniciar com a Sexta já rodando em segundo plano)."""
+        if action == "activate":
+            await self.orch.activate(source="shortcut")
+        elif action == "quit":        # pedido do desinstalador/atualizador: fecha para liberar os arquivos
+            await self.bus.publish("window.mode", {"mode": "quit"})
+        else:
+            await self.bus.publish("window.mode", {"mode": "show"})
+
+    async def _warm_brain(self) -> None:
+        """Escolhe o cérebro e, se for o Ollama, já carrega o modelo (sobe o servidor se estiver parado)."""
+        await self.agent.pick_provider()
+        for p in self.agent.providers:
+            if isinstance(p, OllamaProvider):
+                await p.warmup()
+                if self.agent.active is not p and await p.available():
+                    await self.agent.pick_provider()
+                break
 
     async def setup_voice(self) -> None:
         from .voice.input import VoiceInput
@@ -361,12 +385,10 @@ class SextaApp:
                 t.add_done_callback(self._bg.discard)
         elif topic == "ui.status":
             if data.get("persist"):
-                save_overrides(self.settings.overrides_file or overrides_path(self.settings.root),
-                               {"activation": {"barge_in": self.settings.activation.barge_in},
-                                "tts": {"speak": not self.speaker.muted}})
+                self._persist_ui()
             await self.server.send(ws, "status", await self.status())
         elif topic == "ui.setting":
-            # Somente ajustes de sessão, sem gravar arquivos; lista fechada de chaves.
+            # Ajustes de sessão (lista fechada de chaves); "persist" grava só em data/ui_overrides.json.
             key, val = str(data.get("key", "")), bool(data.get("value"))
             if key == "barge_in":
                 self.settings.activation.barge_in = val
@@ -374,7 +396,60 @@ class SextaApp:
                 self.speaker.muted = not val
                 if not val:
                     self.speaker.stop()
+            if data.get("persist"):
+                self._persist_ui()
             await self.server.send(ws, "status", await self.status())
+        elif topic == "ui.voice":
+            await self.set_voice(data.get("voice"), data.get("preset"), bool(data.get("persist", True)))
+            await self.server.send(ws, "status", await self.status())
+        elif topic == "ui.voice.test":
+            if not self.speaker.speaking:
+                await self.orch.say(f"Olá, {self.orch.persona.title}. Esta é a minha voz. "
+                                    "Estou aqui sempre que precisar.", kind="reply")
+                await self.orch.after_reply("text")
+        elif topic == "ui.autostart":
+            from .shell import autostart
+            ok = await asyncio.to_thread(autostart.set_enabled, bool(data.get("enabled")), self.settings.root)
+            if not ok:
+                await self.bus.publish("assistant.message", {"kind": "error",
+                                                             "text": "Não consegui alterar a inicialização com o Windows."})
+            await self.server.send(ws, "status", await self.status())
+
+    def _persist_ui(self) -> None:
+        t = self.settings.tts
+        save_overrides(self.settings.overrides_file or overrides_path(self.settings.root),
+                       {"activation": {"barge_in": self.settings.activation.barge_in},
+                        "tts": {"speak": not self.speaker.muted, "provider": t.provider, "voice": t.voice,
+                                "fx": {"preset": t.fx.preset}}})
+
+    async def set_voice(self, voice: Any = None, preset: Any = None, persist: bool = True) -> None:
+        """Troca voz/timbre em tempo real (escolha do usuário no painel). Só valores de listas fechadas."""
+        t = self.settings.tts
+        if isinstance(voice, str) and voice:
+            if voice in EDGE_VOICES:
+                t.provider, t.voice = "edge", voice
+            elif voice in ("kokoro", "winrt", "sapi", "gemini"):
+                t.provider = voice
+                t.voice = "pf_dora" if voice == "kokoro" else ""
+            self.speaker.stop()
+            self.speaker.set_chain(await asyncio.to_thread(provider_chain, self.settings))
+            await self.bus.publish("voice.tts", self.speaker.status())
+        if isinstance(preset, str) and preset in (*PRESETS, "personalizado"):
+            t.fx.preset, t.fx.enabled = preset, True
+        if persist:
+            self._persist_ui()
+
+    def voice_options(self) -> dict[str, Any]:
+        from .shell import autostart
+
+        t = self.settings.tts
+        voices = [{"id": k, "label": v} for k, v in EDGE_VOICES.items()]
+        voices += [{"id": "gemini", "label": "Gemini (precisa de GEMINI_API_KEY)"},
+                   {"id": "kokoro", "label": "Kokoro (offline)"}, {"id": "winrt", "label": "Voz do Windows"}]
+        current = t.voice if t.provider == "edge" else t.provider
+        return {"voice": current, "preset": t.fx.preset if t.fx.enabled else "natural", "voices": voices,
+                "presets": [{"id": k, "label": v} for k, v in PRESET_LABELS.items()],
+                "autostart": autostart.is_enabled(), "autostart_supported": sys.platform == "win32"}
 
     async def skills_payload(self) -> dict[str, Any]:
         store = self.services["skills"]
@@ -402,6 +477,7 @@ class SextaApp:
             "tts": {**self.speaker.status(), "muted": self.speaker.muted,
                     "chain": [t.name for t in self.speaker.chain]},
             "settings": {"barge_in": self.settings.activation.barge_in, "speech": not self.speaker.muted},
+            "voice_opts": self.voice_options(),
             "spotify": {"configured": sp.configured, "authorized": sp.authorized},
             "news": {"items": len(news.last_result), "last_fetch": news.last_fetch},
             "reminders": len(self.services["reminders"].all()),
@@ -446,4 +522,5 @@ class SextaApp:
             self.orch.voice.stop()
         self.speaker.stop()
         await self.server.stop()
+        instance.clear(self.settings.path("data/instance.json"))
         self.memory.close()

@@ -356,17 +356,42 @@ Não existe ferramenta de shell, de registro do Windows nem de execução de scr
 
 ## 8. Instalação e execução (Windows)
 
-```bat
-scripts\install_windows.bat          :: cria .venv, instala dependências, baixa modelos
-python scripts\doctor.py             :: diagnóstico (microfone, voz, IA, modelos, cérebro, feeds…)
-python -m sexta                      :: inicia (ou run_sexta.pyw / atalho criado por create_shortcut.py)
-python scripts\news_live_test.py     :: briefing com notícias reais + capturas em medias\
-python scripts\voice_check.py        :: bancada de voz (RTF, latência, picos, clipping) → WAVs + relatório
-```
+**Instalador de 1 clique (sessão 05):** `INSTALAR.bat` encontra o Python 3.11–3.13 (`py -3.x`, pastas padrão,
+PATH ignorando o alias `WindowsApps` da Microsoft Store) ou baixa o oficial do python.org e instala por usuário;
+depois `scripts/installer.py` (só biblioteca padrão):
+1. copia para `%LOCALAPPDATA%\Programs\SEXTA-FEIRA` (atualização preserva `data\`, `.env`, `config\user.toml`;
+   marcador `.sexta-install`; fecha a instância aberta via `/api/control` antes);
+2. `.venv` + `pip install -r requirements.txt`;
+3. `download_models.py vosk whisper`;
+4. Ollama oficial (`OllamaSetup.exe /VERYSILENT`, por usuário, com confirmação) e `ollama pull` do modelo por RAM
+   (≥ 15 GB: `qwen3.5:9b` → `qwen3:8b` → …; senão `qwen3.5:4b` → `qwen3:4b` → `qwen3:1.7b`), gravado em
+   `user.toml` só se a chave não existir; pergunta a cidade;
+5. atalhos (`python -m sexta.shell.autostart install`): Menu Iniciar, Desinstalar, Inicialização (`--standby`) e,
+   opcionalmente, Área de Trabalho;
+6. inicia em segundo plano. `DESINSTALAR.bat` → `scripts/uninstall.py` (só age em pasta com marcador; mantém a
+   memória por padrão; não remove o Ollama).
 
-Opcional: instalar o Ollama e rodar `ollama pull qwen3:8b`; preencher `config/user.toml` (cidade, cofre do
-Obsidian, pastas permitidas); `pip install playwright && playwright install chromium` para as capturas
-automáticas.
+Desenvolvimento: `py -3.11 -m venv .venv` · `.venv\Scripts\python -m pip install -r requirements.txt` ·
+`.venv\Scripts\python -m sexta` · `python scripts\doctor.py` · `python scripts\news_live_test.py` ·
+`python scripts\voice_check.py`.
+
+### 8-A. Segundo plano e voz (sessão 05)
+- **Instância única** (`sexta/shell/instance.py`): `data/instance.json` (porta, pid, token aleatório por execução);
+  `POST /api/control` aceita só `show|activate|ping|quit`, só de 127.0.0.1 e com o token. Abrir pelo Menu
+  Iniciar com a Sexta rodando = mostrar o painel.
+- **Despertar:** `--standby` cria a janela oculta; quando a ativação a mostra, `DesktopShell` emite
+  `window.reveal` e a interface toca a sequência "Despertando" (anéis de onda + diagnóstico rápido).
+  `[ui] auto_hide_minutes` (3) devolve o painel à bandeja após minutos em espera.
+- **Voz:** `EdgeTTS` (`edge-tts`, MP3 decodificado com PyAV), voz padrão `pt-BR-ThalitaMultilingualNeural`,
+  `pitch_hz = -4`; reserva automática Francisca → Gemini (se `GEMINI_API_KEY`) → WinRT → Kokoro → SAPI; após cair
+  para a reserva, o Speaker tenta a principal de novo em 60 s. Timbre `sexta/tts/fx.py` por presets
+  (`ia_acolhedora`, `holograma`, `natural`, `personalizado`): EQ (calor/presença/ar), compressão suave,
+  duplicação curta, cintilação nos agudos e ambiência curta — sem modulação em anel.
+- **Retomada:** o Speaker guarda o trecho não dito (`remainder`); o orquestrador guarda `resume_text` (15 min)
+  e atende "pode continuar / onde você parou / o que você estava falando" sem precisar do modelo; pedido
+  cortado antes da resposta é refeito.
+- **Ollama:** `pick_model` (configurado → candidatos → qualquer instalado), `ollama serve` oculto se instalado e
+  parado, `warmup` com `keep_alive` 30 min.
 
 ---
 
@@ -490,6 +515,7 @@ automáticas.
 | 03 | Pesquisa de voz (ElevenLabs × locais) e Obsidian; Kokoro como padrão; normalização e efeitos; anéis estilo próprio; cérebro Obsidian (vault, habilidades, learner noturno, anúncio, mapa neural 3D, aba Habilidades, 5 ferramentas). |
 | 04 (cont.) | Visual no estilo da referência do usuário: tema azul com grade, núcleo de fios de energia, rotina de bom dia com cartões narrados (agenda, clima, atenção, mercado, notícias) que se alinham em fileira; 115 testes. |
 | 04 | Perfil adaptativo (finanças/tecnologia/IA), mercado real (Yahoo/brapi/BCB), radar sempre ligado com avisos ilustrados, 13 feeds novos, 14 anéis animados no núcleo, catálogo de funções (`docs/06`), 112 testes. |
+| 05 | voz neural online gratuita (Edge: Thalita/Francisca/Antônio) com timbre "IA acolhedora" (sem modulação em anel, que soava metálica) e voz Gemini opcional; tema azul mais escuro; cérebro Ollama automático (escolhe o modelo instalado, liga o servidor oculto, pré-carrega o modelo); retomada após interrupção ("pode continuar"); segundo plano com instância única, animação de despertar, auto-ocultar e início com o Windows; instalador de 1 clique (`INSTALAR.bat` + `scripts/installer.py`, sem admin) e desinstalador; 126 testes. |
 | 03 (cont.) | Briefing narrado com janelas de vidro; toasts; HUD de vidro, grade holográfica, moldura e telemetria; sons WebAudio; voz com 1ª oração antecipada e pausas; bancada de voz; JSON Schema no Ollama; keep-awake; boot cinematográfico; normalização de datas e moedas; `medias/`; teste de notícias reais; proxy do sistema; 3 bugs corrigidos; documentação profissional. |
 
 O histórico detalhado, com cada decisão, está em `docs/LOG_DE_DESENVOLVIMENTO.md`. Os commits estão no
@@ -499,8 +525,8 @@ branch `claude/lucid-gates-kxdqwh`; o `main` foi avançado (fast-forward, sem fo
 
 ## 12. Próximos passos (ordem recomendada para o Codex)
 
-1. **No Windows:** `scripts\install_windows.bat` → `python scripts\doctor.py` → corrigir cada falha →
-   `python -m sexta`.
+1. **No Windows:** `INSTALAR.bat` → "Sexta-feira, hora de trabalhar" → `python scripts\doctor.py` na pasta
+   instalada → corrigir cada falha.
 2. Percorrer o checklist de `HANDOFF_CODEX.md` §10: ativação por voz (frase completa e depois o nome),
    STT, voz Kokoro, confirmação (clique e voz), arquivos na Lixeira, volume e mídia, janelas, Spotify,
    lembretes, clima.

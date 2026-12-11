@@ -78,6 +78,14 @@ class Speaker:
         self._lock = asyncio.Lock()
         self.speaking = False
         self.muted = not settings.tts.speak   # True: mostra o texto em vez de falar
+        self.remainder = ""                   # o que ficou por dizer na última fala interrompida
+        self._primary_retry_at = 0.0          # após cair para um provedor reserva, tenta o principal de novo
+
+    def set_chain(self, chain: list[TTSProvider]) -> None:
+        """Troca a voz em tempo real (painel de Configurações)."""
+        self.chain = chain or [NullTTS()]
+        self.provider = self.chain[0]
+        self._primary_retry_at = 0.0
 
     @property
     def enabled(self) -> bool:
@@ -96,6 +104,9 @@ class Speaker:
 
     async def _synth(self, text: str):
         """Sintetiza com a cadeia de provedores; retorna (audio_fx, sr) ou None (sem voz disponível)."""
+        if self.provider is not self.chain[0] and self._primary_retry_at and time.monotonic() >= self._primary_retry_at:
+            self.provider = self.chain[0]           # falha de rede costuma ser passageira: volta à voz principal
+            self._primary_retry_at = 0.0
         while True:
             try:
                 raw, sr = await asyncio.to_thread(self.provider.synthesize, text)
@@ -107,6 +118,7 @@ class Speaker:
                 if idx < 0 or idx + 1 >= len(self.chain):
                     return None
                 self.provider = self.chain[idx + 1]
+                self._primary_retry_at = time.monotonic() + 60
                 await self.bus.publish("voice.tts", self.status())
                 if not self.enabled:
                     return None
@@ -123,12 +135,14 @@ class Speaker:
             return True
         async with self._lock:
             self._stop.clear()
+            self.remainder = ""
             if not self.enabled or self.muted:
                 await self.bus.publish("speech.text", {"text": text})
                 return True
             chunks = split_sentences(text)
             nxt = asyncio.ensure_future(self._synth(chunks[0]))
             self.speaking = True
+            i = 0
             try:
                 for i, chunk in enumerate(chunks):
                     res = await nxt
@@ -137,6 +151,7 @@ class Speaker:
                         await self.bus.publish("speech.text", {"text": " ".join(chunks[i:])})
                         return True
                     if self._stop.is_set():
+                        self.remainder = " ".join(chunks[i:])
                         return False
                     audio, sr = res
                     if audio.size == 0:
@@ -148,8 +163,12 @@ class Speaker:
                     duration = len(audio) / sr
                     play = self._play_local if self.sink == "local" else self._play_ui
                     if not await play(audio, sr, env, duration, chunk):
+                        self.remainder = " ".join(chunks[i:])   # o trecho cortado é repetido inteiro
                         return False
                 return True
+            except asyncio.CancelledError:
+                self.remainder = " ".join(chunks[i:])   # tarefa cancelada (parar/barge-in) no meio da fala
+                raise
             finally:
                 if nxt is not None and not nxt.done():
                     nxt.cancel()

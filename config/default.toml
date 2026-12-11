@@ -39,22 +39,21 @@ compute_type = "int8"
 model_dir = "data/models/whisper"
 
 [tts]
-provider = "kokoro"             # kokoro | winrt | sapi | piper | elevenlabs | null
-fallback = ["winrt", "sapi", "null"]  # usados se o principal não estiver disponível ou falhar
-voice = "pf_dora"               # kokoro: pf_dora (fem.), pm_alex, pm_santa · winrt/sapi: parte do nome · piper: .onnx
+provider = "edge"               # edge (neural online, grátis) | gemini | kokoro | winrt | sapi | piper | elevenlabs | null
+fallback = ["gemini", "winrt", "kokoro", "sapi", "null"]  # usados se o principal não estiver disponível ou falhar
+voice = "pt-BR-ThalitaMultilingualNeural"  # edge: pt-BR-ThalitaMultilingualNeural · pt-BR-FranciscaNeural · pt-BR-AntonioNeural
 rate = 1.0
+pitch_hz = -4                   # edge: ajuste de tom (Hz); levemente grave = timbre de assistente
 volume = 0.9
 speak = true                    # false: responde só com texto (também no painel Sistema)
 elevenlabs_enabled = false      # proteção extra: só usa ElevenLabs se true E houver chave no .env
+# Gemini TTS (opcional, cota gratuita): só é usado com GEMINI_API_KEY no .env e provider = "gemini"
+gemini_model = "gemini-2.5-flash-preview-tts"
+gemini_voice = "Aoede"
 
 [tts.fx]
 enabled = true
-ring_mod_hz = 32.0              # modulação em anel (sutil)
-ring_mix = 0.10
-chorus_ms = 9.0
-chorus_mix = 0.18
-reverb_mix = 0.10
-highpass_hz = 110.0
+preset = "ia_acolhedora"        # ia_acolhedora (calorosa, brilho digital sutil) | holograma | natural | personalizado
 
 [llm]
 chain = ["ollama", "openai_compat", "offline"]
@@ -65,8 +64,10 @@ early_speech = true             # fala a 1ª frase enquanto o restante da respos
 
 [llm.ollama]
 base_url = "http://127.0.0.1:11434"
-model = "qwen3:8b"
-keep_alive = "15m"
+model = "qwen3.5:4b"            # o instalador escolhe conforme a RAM e grava em config/user.toml
+keep_alive = "30m"
+autostart = true                # inicia o Ollama (oculto) se estiver instalado e parado
+warmup = true                   # pré-carrega o modelo ao iniciar (1ª resposta mais rápida)
 
 [llm.openai_compat]
 base_url = ""                   # ex.: https://api.groq.com/openai/v1  (chave em OPENAI_COMPAT_API_KEY)
@@ -272,6 +273,7 @@ interests = ["atalhos de teclado úteis do Windows 11", "como organizar a pasta 
 host = "127.0.0.1"
 port = 0                        # 0 = porta livre aleatória
 start_mode = "full"             # full | compact | hidden
+auto_hide_minutes = 3           # em espera por N minutos, o painel volta para a bandeja (0 = nunca)
 always_on_top = false
 reduce_motion = false
 

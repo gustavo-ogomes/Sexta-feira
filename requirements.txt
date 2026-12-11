@@ -21,6 +21,8 @@ winrt-Windows.Storage.Streams>=2.0; sys_platform == "win32"
 winrt-Windows.Foundation>=2.0; sys_platform == "win32"
 winrt-Windows.Foundation.Collections>=2.0; sys_platform == "win32"
 # Voz
+edge-tts>=7.2            # LGPL-3.0 — vozes neurais online gratuitas (padrão)
+av>=12                   # BSD — decodifica o MP3 da voz neural (também usado pelo faster-whisper)
 sounddevice>=0.4.6
 vosk>=0.3.45
 faster-whisper>=1.0

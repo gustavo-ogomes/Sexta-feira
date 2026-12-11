@@ -1,6 +1,6 @@
 # Status do projeto
 
-**Última atualização:** 11/12/2026 (sessão 03)
+**Última atualização:** 11/12/2026 (sessão 05)
 **Etapa atual:** 6–7 (integrações, testes e refinamento)
 **Branch:** `claude/lucid-gates-kxdqwh` · **Sincronização remota:** push OK em todos os checkpoints
 
@@ -54,8 +54,12 @@ catálogo de funções (`docs/06`); 112 testes. Pendente: validar mercado e feed
 **Sessão 04 (cont.):** visual azul com grade, núcleo de fios de energia, rotina de "bom dia" com cartões narrados em
 fileira; 115 testes.
 
+## Sessão 05
+Voz neural online gratuita (Edge: Thalita/Francisca/Antônio) com timbre "IA acolhedora" (sem modulação em anel, que soava metálica) e voz Gemini opcional; tema azul mais escuro; cérebro Ollama automático (escolhe o modelo instalado, liga o servidor oculto, pré-carrega o modelo); retomada após interrupção ("pode continuar"); segundo plano com instância única, animação de despertar, auto-ocultar e início com o Windows; instalador de 1 clique (`INSTALAR.bat` + `scripts/installer.py`, sem admin) e desinstalador; 126 testes.
+
 ## Próximas tarefas
-1. **Próxima tarefa exata:** no Windows, rodar `scripts\install_windows.bat` → `python scripts\doctor.py` → corrigir
+1. **Próxima tarefa exata:** no Windows, duplo clique em `INSTALAR.bat` → dizer "Sexta-feira, hora de trabalhar" →
+   ouvir a voz nova (Sistema → Voz/Timbre → testar) → `python scripts\doctor.py` na pasta instalada → corrigir
    cada falha apontada → `python scripts\news_live_test.py` (notícias reais + capturas em `medias/`) →
    `python -m sexta` e percorrer o checklist de `HANDOFF_CODEX.md` §10.
 2. No Windows: abrir `data/cerebro` no Obsidian; com Ollama ativo, "estude sobre organização de estudos" e conferir habilidade, anúncio e mapa (ver `docs/CEREBRO.md`).

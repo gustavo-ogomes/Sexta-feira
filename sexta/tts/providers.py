@@ -232,6 +232,138 @@ class KokoroTTS(TTSProvider):
         return np.asarray(samples, dtype=np.float32), int(sr)
 
 
+EDGE_VOICES = {
+    "pt-BR-ThalitaMultilingualNeural": "Thalita (neural, expressiva)",
+    "pt-BR-FranciscaNeural": "Francisca (neural, clássica)",
+    "pt-BR-AntonioNeural": "Antônio (neural, masculina)",
+}
+EDGE_FALLBACK_VOICE = "pt-BR-FranciscaNeural"
+
+
+def decode_audio(data: bytes) -> tuple[np.ndarray, int]:
+    """Decodifica MP3/OGG/WAV em memória para float32 mono (PyAV, já instalado com o faster-whisper)."""
+    import io
+
+    import av
+
+    parts: list[np.ndarray] = []
+    with av.open(io.BytesIO(data)) as container:
+        stream = container.streams.audio[0]
+        sr = int(stream.rate or 24000)
+        resampler = av.AudioResampler(format="flt", layout="mono", rate=sr)
+        for frame in container.decode(stream):
+            for out in resampler.resample(frame):
+                parts.append(out.to_ndarray().reshape(-1))
+        for out in resampler.resample(None):
+            parts.append(out.to_ndarray().reshape(-1))
+    audio = np.concatenate(parts).astype(np.float32) if parts else np.zeros(0, np.float32)
+    return audio, sr
+
+
+class EdgeTTS(TTSProvider):
+    """Vozes neurais da Microsoft usadas na "leitura em voz alta" do Edge (online, gratuitas, sem conta).
+
+    Biblioteca `edge-tts` (LGPL-3.0). Requer internet; o texto falado é enviado ao serviço da Microsoft.
+    Se a voz escolhida falhar, tenta a Francisca antes de desistir (o Speaker então usa o próximo provedor).
+    """
+
+    name = "edge"
+
+    def __init__(self, voice: str = "pt-BR-ThalitaMultilingualNeural", rate: float = 1.0, pitch_hz: int = 0) -> None:
+        self.voice = voice if voice.startswith(("pt-", "en-", "es-")) and "Neural" in voice else \
+            "pt-BR-ThalitaMultilingualNeural"
+        self.rate = rate
+        self.pitch_hz = pitch_hz
+
+    def available(self) -> bool:
+        try:
+            import av  # noqa: F401
+            import edge_tts  # noqa: F401
+        except ImportError:
+            return False
+        return True
+
+    @staticmethod
+    def _proxy() -> str | None:
+        import os
+
+        return os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy") or None
+
+    def _fetch(self, text: str, voice: str) -> bytes:
+        import asyncio
+
+        import edge_tts
+
+        pct = round((self.rate - 1.0) * 100)
+        comm = edge_tts.Communicate(text, voice, rate=f"{pct:+d}%", pitch=f"{int(self.pitch_hz):+d}Hz",
+                                    proxy=self._proxy(), connect_timeout=8, receive_timeout=30)
+
+        async def run() -> bytes:
+            buf = bytearray()
+            async for chunk in comm.stream():
+                if chunk.get("type") == "audio":
+                    buf += chunk["data"]
+            return bytes(buf)
+
+        return asyncio.run(run())
+
+    def synthesize(self, text: str) -> tuple[np.ndarray, int]:
+        try:
+            data = self._fetch(text, self.voice)
+        except Exception:  # noqa: BLE001 — voz indisponível/temporária: tenta a voz clássica
+            if self.voice == EDGE_FALLBACK_VOICE:
+                raise
+            log.warning("Voz %s falhou; tentando %s", self.voice, EDGE_FALLBACK_VOICE)
+            data = self._fetch(text, EDGE_FALLBACK_VOICE)
+        if not data:
+            raise TTSUnavailable("O serviço de voz não devolveu áudio.")
+        return decode_audio(data)
+
+
+class GeminiTTS(TTSProvider):
+    """Gemini TTS (Google, nuvem; cota GRATUITA da API). Só é usado com GEMINI_API_KEY no .env.
+
+    Aceita instrução de estilo ("assistente calorosa e confiante"). Erro de cota → o Speaker passa ao próximo.
+    """
+
+    name = "gemini"
+
+    def __init__(self, model: str, voice: str, style: str) -> None:
+        self.model = model
+        self.voice = voice or "Aoede"
+        self.style = style
+
+    def available(self) -> bool:
+        return bool(secret("GEMINI_API_KEY") and self.model)
+
+    def synthesize(self, text: str) -> tuple[np.ndarray, int]:
+        import base64
+        import json
+        import urllib.request
+
+        if not self.available():
+            raise TTSUnavailable("Gemini TTS sem chave.")
+        body = {"contents": [{"parts": [{"text": f"{self.style}: {text}" if self.style else text}]}],
+                "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {
+                    "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": self.voice}}}}}
+        req = urllib.request.Request(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent",
+            data=json.dumps(body).encode(), method="POST",
+            headers={"x-goog-api-key": secret("GEMINI_API_KEY"), "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=30) as r:  # noqa: S310 — URL fixa https
+            data = json.loads(r.read())
+        part = data["candidates"][0]["content"]["parts"][0]["inlineData"]
+        raw = base64.b64decode(part["data"])
+        mime = part.get("mimeType", "")
+        sr = 24000
+        if "rate=" in mime:
+            try:
+                sr = int(mime.split("rate=")[1].split(";")[0])
+            except ValueError:
+                pass
+        return np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768.0, sr
+
+
 class ElevenLabsTTS(TTSProvider):
     """ElevenLabs (nuvem, PAGO por créditos). Só funciona com tts.elevenlabs_enabled=true E ELEVENLABS_API_KEY.
 
@@ -272,6 +404,10 @@ def build_provider(name: str, settings: Settings) -> TTSProvider:
         return PiperTTS(settings.path(t.voice or "data/models/piper/pt_BR-faber-medium.onnx"))
     if name == "kokoro":
         return KokoroTTS(settings.path("data/models/kokoro"), t.voice if t.provider == "kokoro" else "pf_dora", t.rate)
+    if name == "edge":
+        return EdgeTTS(t.voice if t.provider == "edge" else "", t.rate, t.pitch_hz)
+    if name == "gemini":
+        return GeminiTTS(t.gemini_model, t.gemini_voice, t.gemini_style)
     if name == "elevenlabs":
         return ElevenLabsTTS(t.elevenlabs_enabled, secret("ELEVENLABS_VOICE_ID"))
     return NullTTS()

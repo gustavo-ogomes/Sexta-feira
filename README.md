@@ -38,19 +38,28 @@ narrados pela voz) e gerar capturas dele, rode `python scripts/news_live_test.py
 - **Interface** — núcleo holográfico 3D com 9 estados, painéis de vidro, telemetria real (CPU/RAM/discos com
   histórico), notificações flutuantes, temas ciano/âmbar/carmesim, modo compacto, modo de efeitos leves.
 
-## Instalação (Windows 10/11)
+## Instalação (Windows 10/11) — 1 clique
 
-1. Instale **Python 3.11–3.13** (marque "Add to PATH").
-2. Execute `scripts\install_windows.bat` — cria `.venv`, instala dependências e baixa os modelos locais
-   (Vosk pt, 31 MB; Kokoro int8, ~90 MB).
-3. **IA local (recomendado):** instale o [Ollama](https://ollama.com) e rode `ollama pull qwen3:8b`
-   (PCs com menos de 16 GB de RAM: `qwen3:4b` e ajuste `[llm.ollama] model` em `config/user.toml`).
-   Sem Ollama o assistente funciona em **modo limitado** (comandos diretos, sem conversa livre nem estudo).
-4. Rode `python scripts\doctor.py` (diagnóstico, só leitura) e inicie com `scripts\run_windows.bat`.
-5. Opcional: abra a pasta `data\cerebro` no Obsidian ("Abrir pasta como cofre") para ver o cérebro.
+1. Baixe o ZIP do projeto e extraia em qualquer pasta.
+2. Dê **duplo clique em `INSTALAR.bat`**. Ele:
+   - encontra o Python 3.11–3.13 (ignorando o atalho falso da Microsoft Store) ou baixa o oficial do python.org e
+     instala só para o seu usuário;
+   - copia a Sexta para `%LOCALAPPDATA%\Programs\SEXTA-FEIRA` (numa atualização, **mantém** memória e configurações);
+   - instala as dependências e os modelos de voz (Vosk para a ativação, Whisper para entender a fala);
+   - instala o **Ollama** (cérebro de IA local e gratuito) — pergunta antes — e baixa um modelo Qwen adequado à RAM;
+   - cria os atalhos (Menu Iniciar e Inicialização do Windows) e inicia a Sexta **em segundo plano**.
+3. Pronto: nada aparece na tela. Diga **"Sexta-feira, hora de trabalhar"** e o painel abre com a animação de
+   despertar. Depois, basta "Sexta-feira". Também: **Ctrl+Alt+Espaço**, ícone na bandeja ou Menu Iniciar.
 
-Primeira ativação: diga **"Sexta-feira, hora de trabalhar"** (depois, só "Sexta-feira"), use **Ctrl+Alt+Espaço**,
-o botão de microfone ou digite na barra inferior.
+Sem administrador, sem alterar Registro, antivírus ou políticas de segurança. Para remover: Menu Iniciar →
+**Desinstalar SEXTA-FEIRA** (pergunta se a memória deve ser mantida; o padrão é manter).
+
+Instalação manual (desenvolvimento): `py -3.11 -m venv .venv`, `.venv\Scripts\python -m pip install -r requirements.txt`,
+`.venv\Scripts\python scripts\download_models.py vosk whisper` e `.venv\Scripts\python -m sexta`.
+
+**Voz:** neural online gratuita (Thalita/Francisca/Antônio, as vozes da leitura em voz alta do Edge) com o timbre
+**"IA acolhedora"** — presença, calor e um brilho digital sutil, sem som metálico. Troque voz e timbre em
+Sistema → Ajustes; sem internet ela cai para a voz do Windows/Kokoro.
 
 ## Comandos de exemplo
 

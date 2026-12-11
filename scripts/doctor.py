@@ -85,12 +85,18 @@ def main() -> int:
                   "" if first != "null" else "Instale uma voz pt-BR: Configurações → Hora e idioma → Fala → Adicionar vozes.")
         except Exception as e:  # noqa: BLE001
             check("Voz (TTS)", WARN, str(e)[:120])
+        if s.tts.provider == "edge":
+            check("Voz neural (Edge)", OK if has("edge_tts") and has("av") else WARN,
+                  f"{s.tts.voice} · timbre {s.tts.fx.preset} · precisa de internet",
+                  "" if has("edge_tts") and has("av") else "pip install edge-tts av")
         kdir = s.path("data/models/kokoro")
         kmodel = any((kdir / f).is_file() for f in ("kokoro-v1.0.int8.onnx", "kokoro-v1.0.onnx"))
         kvoices = (kdir / "voices-v1.0.bin").is_file()
-        check("Kokoro (voz padrão)", OK if kmodel and kvoices and has("kokoro_onnx") else WARN,
-              "modelo e vozes presentes" if kmodel and kvoices else "modelo ausente",
-              "" if kmodel and kvoices and has("kokoro_onnx") else "pip install kokoro-onnx && python scripts/download_models.py kokoro")
+        if s.tts.provider == "kokoro" or kmodel:
+            check("Kokoro (voz offline)", OK if kmodel and kvoices and has("kokoro_onnx") else WARN,
+                  "modelo e vozes presentes" if kmodel and kvoices else "modelo ausente",
+                  "" if kmodel and kvoices and has("kokoro_onnx") else
+                  "pip install kokoro-onnx && python scripts/download_models.py kokoro")
         if s.tts.provider == "elevenlabs" or s.tts.elevenlabs_enabled:
             check("ElevenLabs", WARN, "habilitado — consome créditos da sua conta", "Desligue em [tts] se não quiser custos.")
 
@@ -99,10 +105,11 @@ def main() -> int:
         try:
             with urllib.request.urlopen(url, timeout=3) as r:  # noqa: S310 — endereço local configurado
                 models = [m["name"] for m in json.load(r).get("models", [])]
+            from sexta.brain.providers.ollama import OllamaProvider
             want = s.llm.ollama.model
-            ok = want in models or (":" not in want and f"{want}:latest" in models)
-            check("Ollama", OK if ok else WARN, f"modelos: {', '.join(models[:4]) or 'nenhum'}",
-                  "" if ok else f"ollama pull {want}")
+            use = OllamaProvider.pick_model(want, set(models), s.llm.ollama.candidates)
+            check("Ollama", OK if use else WARN, f"usando {use}" if use else "nenhum modelo instalado",
+                  "" if use else f"ollama pull {want}")
         except Exception:  # noqa: BLE001
             check("Ollama", WARN, f"não respondeu em {s.llm.ollama.base_url}",
                   "Instale em ollama.com e rode: ollama pull " + s.llm.ollama.model + " (sem IA local: modo limitado).")

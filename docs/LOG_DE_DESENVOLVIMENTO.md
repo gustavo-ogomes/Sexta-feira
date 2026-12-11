@@ -98,3 +98,5 @@
 - **Sessão 04 (cont.):** a partir do vídeo de referência do usuário: tema azul com grade, núcleo de fios de
   energia, rotina de bom dia (`morning_briefing`) com cartões de agenda, clima, atenção, mercado e notícias que
   passam pelo centro e se alinham numa fileira; 115 testes.
+- **Sessão 05:** voz neural online gratuita (Edge: Thalita/Francisca/Antônio) com timbre "IA acolhedora" (sem modulação em anel, que soava metálica) e voz Gemini opcional; tema azul mais escuro; cérebro Ollama automático (escolhe o modelo instalado, liga o servidor oculto, pré-carrega o modelo); retomada após interrupção ("pode continuar"); segundo plano com instância única, animação de despertar, auto-ocultar e início com o Windows; instalador de 1 clique (`INSTALAR.bat` + `scripts/installer.py`, sem admin) e desinstalador; 126 testes. A voz Edge não pôde ser ouvida ao vivo aqui (rede do contêiner bloqueia
+  `speech.platform.bing.com`): decodificação, fallback e timbre testados com áudio real gerado localmente.

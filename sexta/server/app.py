@@ -26,6 +26,8 @@ class UIServer:
         self.host = host
         self.port = port
         self.token = secrets.token_urlsafe(24)
+        self.control_token = secrets.token_urlsafe(24)   # para uma 2ª execução pedir "mostre o painel" (instância única)
+        self.control: Callable[[str], Awaitable[None]] | None = None
         self.clients: set[web.WebSocketResponse] = set()
         self.handler: UIHandler | None = None
         self.on_connect: Callable[[web.WebSocketResponse], Awaitable[None]] | None = None
@@ -97,6 +99,22 @@ class UIServer:
     async def _health(self, request: web.Request) -> web.Response:
         return web.json_response({"ok": True})
 
+    async def _control(self, request: web.Request) -> web.Response:
+        """Ações fixas (show/activate) para a instância única. Só aceita o token de controle desta execução."""
+        if request.remote not in ("127.0.0.1", "::1"):
+            raise web.HTTPForbidden()
+        if not secrets.compare_digest(request.headers.get("X-Sexta-Control", ""), self.control_token):
+            raise web.HTTPForbidden(text="token inválido")
+        try:
+            action = str((await request.json()).get("action", ""))
+        except (ValueError, AttributeError):
+            raise web.HTTPBadRequest() from None
+        if action not in ("show", "activate", "ping", "quit"):
+            raise web.HTTPBadRequest(text="ação desconhecida")
+        if self.control and action != "ping":
+            await self.control(action)
+        return web.json_response({"ok": True})
+
     @web.middleware
     async def _security_headers(self, request: web.Request, handler):
         resp = await handler(request)
@@ -114,6 +132,7 @@ class UIServer:
         app.router.add_get("/", self._index)
         app.router.add_get("/ws", self._ws)
         app.router.add_get("/api/health", self._health)
+        app.router.add_post("/api/control", self._control)
         app.router.add_static("/static/", self.frontend, show_index=False)
         self._runner = web.AppRunner(app, access_log=None)
         await self._runner.setup()
