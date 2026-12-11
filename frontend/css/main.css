@@ -463,3 +463,4 @@ body.lowfx .panel, body.lowfx .gwin, body.lowfx .toast, body.lowfx .brain, body.
 body.lowfx .panel, body.lowfx .gwin, body.lowfx .toast { background: rgba(8,18,28,.94) !important; }
 body.lowfx .holo-grid { animation: none; display: none; }
 @media (prefers-reduced-motion: reduce) { .holo-grid { animation: none; } .gwin, .panel { transition-duration: .01s !important; animation: none !important; } }
+.activity:empty::after { content: "Nenhuma ação nesta sessão"; display: block; font: 400 11px var(--f-mono); color: var(--muted); opacity: .55; padding: 6px 0; letter-spacing: .04em; }

@@ -14,6 +14,7 @@ import numpy as np
 from ..config import Settings, secret
 
 log = logging.getLogger(__name__)
+logging.getLogger("phonemizer").setLevel(logging.ERROR)   # o espeak avisa a cada frase; ruído no log
 
 
 class TTSUnavailable(RuntimeError):

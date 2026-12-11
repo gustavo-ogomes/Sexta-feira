@@ -366,6 +366,7 @@ export class CoreScene {
       g.fillStyle = rgba(col, 0.45 * ease); g.font = `${Math.max(8, R * 0.07) | 0}px "JetBrains Mono", monospace`;
       g.textAlign = "center"; g.textBaseline = "middle";
       for (let d = 0; d < 360; d += 30) {
+        if (d === 90) continue;   // abaixo do núcleo fica o rótulo de estado
         const a = (d / 360) * TAU, rr = rs + 18;
         g.save(); g.translate(Math.cos(a) * rr, Math.sin(a) * rr); g.rotate(a + Math.PI / 2);
         g.fillText(String(d).padStart(3, "0"), 0, 0); g.restore();
