@@ -46,3 +46,12 @@
 - Fala antecipada: a 1ª frase é falada assim que chega pelo streaming do modelo; o restante depois, sem repetir
   (`[llm] early_speech = true`). Listas e código esperam a resposta inteira.
 - 58 testes automatizados passando.
+
+## Sessão 03 — 11/12/2026
+- Pesquisa aprofundada de voz (local, nuvem, speech-to-speech) e de Obsidian como memória:
+  `reports/Voz e Obsidian para Sexta feira.md` (notas em `research_notes/`).
+- Núcleo visual reformulado: esfera neural holográfica 3D (nós, filamentos e pulsos de dados que percorrem a rede),
+  esfera interna contrarrotativa, anéis giroscópicos inclinados com contas de luz, escala graduada numerada, arcos
+  com colchetes, anel de voz radial e leitura real do nível de áudio. Temas de cor: ciano, âmbar e carmesim (painel ⚙).
+- Segurança: pastas internas do Obsidian (`.obsidian`, `.trash`, `.smart-env`) bloqueadas no PathGuard.
+- 59 testes automatizados passando.

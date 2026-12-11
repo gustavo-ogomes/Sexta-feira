@@ -30,7 +30,7 @@ Primeira ativação: diga **"Sexta-feira, hora de trabalhar"** (depois, só "Sex
 | `python -m sexta --no-window --no-voice` | Só o núcleo (testes) |
 | `python scripts/create_shortcut.py [--desktop]` | Cria atalho com ícone no Menu Iniciar (e na Área de Trabalho) |
 | `python scripts/doctor.py` | Diagnóstico: dependências, microfone, modelos, voz, Ollama (só lê, não altera nada) |
-| `python -m pytest` | Testes automatizados (58) |
+| `python -m pytest` | Testes automatizados (59) |
 | `python scripts/check_feeds.py` | Verifica os feeds de notícias |
 | `python scripts/download_models.py vosk whisper piper kokoro` | Baixa modelos locais |
 | `python scripts/fixture_feeds.py` | Feeds RSS de teste (dados fictícios) para testar o painel offline |

@@ -14,7 +14,7 @@ _SECRET_NAMES = re.compile(
 
 # Diretórios proibidos em qualquer ponto do caminho.
 _DENY_PARTS = {".ssh", ".gnupg", ".aws", ".azure", ".kube", "appdata", "$recycle.bin", "system volume information",
-               ".git"}
+               ".git", ".obsidian", ".trash", ".smart-env"}   # pastas internas do Obsidian
 
 # Extensões que não serão criadas/renomeadas para (evita gerar executáveis/scripts).
 EXECUTABLE_EXT = {".exe", ".bat", ".cmd", ".ps1", ".vbs", ".js", ".jse", ".wsf", ".msi", ".scr", ".com", ".lnk",

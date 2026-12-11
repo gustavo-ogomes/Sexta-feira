@@ -1,5 +1,5 @@
 // Interface principal: liga o núcleo visual, o chat, a telemetria, as notícias e as confirmações ao WebSocket.
-import { CoreScene } from "./core.js";
+import { CoreScene, THEMES } from "./core.js";
 import { Link } from "./ws.js";
 import { NewsBoard } from "./news.js";
 
@@ -17,6 +17,13 @@ const TOOL_LABEL = { open_app: "Abrir aplicativo", close_app: "Fechar aplicativo
   spotify_connect: "Conectar Spotify", memory_save: "Guardar memória", memory_search: "Buscar memória", memory_forget: "Apagar memória", ui_mode: "Interface" };
 
 const scene = new CoreScene($("#scene"));
+window.__core = scene;   // depuração/testes visuais
+function applyTheme(name) {
+  if (!THEMES[name]) name = "ciano";
+  scene.setTheme(name); document.body.dataset.theme = name; localStorage.setItem("sexta.theme", name);
+  const sel = $("#set-theme"); if (sel) sel.value = name;
+}
+applyTheme(localStorage.getItem("sexta.theme") || "ciano");
 const link = new Link();
 const ui = { state: "booting", streaming: null, voice: {}, layout: "conversation", confirmTimer: null, captionTimer: null };
 
@@ -222,6 +229,7 @@ $("#sys-refresh").onclick = openStatus;
 $("#sys-close").onclick = () => { $("#sysdrawer").hidden = true; };
 $("#set-speech").onchange = (e) => link.send("ui.setting", { key: "speech", value: e.target.checked });
 $("#sys-save").onclick = () => link.send("ui.setting", { key: "speech", value: $("#set-speech").checked, persist: true });
+$("#set-theme").onchange = (e) => applyTheme(e.target.value);
 $("#set-barge").onchange = (e) => link.send("ui.setting", { key: "barge_in", value: e.target.checked });
 link.on("status", (d) => {
   $("#set-speech").checked = d.settings.speech; $("#set-barge").checked = d.settings.barge_in;

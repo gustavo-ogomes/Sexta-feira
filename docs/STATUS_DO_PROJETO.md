@@ -15,7 +15,7 @@ fallback de provedores (Ollama → OpenAI-compat → offline) · memória SQLite
 (sistema, apps, arquivos incl. leitura de PDF/DOCX/ODT, web, notícias, Spotify, memória, UI, lembretes/temporizadores,
 previsão do tempo Open-Meteo, controle de janelas, resumo do dia, captura de tela) · voz (Vosk/openWakeWord/faster-whisper/VAD) · TTS (WinRT padrão → SAPI → nulo; Piper/Kokoro;
 ElevenLabs desligado; efeitos; fala frase a frase com fallback em tempo de execução) · casca desktop (pywebview, bandeja,
-atalho) · 58 testes.
+atalho) · 59 testes.
 
 ## Em desenvolvimento / pendente
 Validação no Windows (tudo marcado 🟡 em `docs/05`) · barge-in (opcional, validar) · empacotamento (PyInstaller).
@@ -31,7 +31,11 @@ clima/lembretes na UI; barge-in opcional (`[activation] barge_in`); painel "Sist
 (falar/silenciar, barge-in; "salvar como padrão" grava só essas chaves em `data/ui_overrides.json`); roteador offline
 preserva acentos; `window_control`, `screenshot`, `daily_briefing`; histórico de conversas na gaveta Memória;
 `scripts/doctor.py` e `scripts/create_shortcut.py`; ícone próprio; correção do alvo de "feche o aplicativo atual"; fala antecipada da 1ª frase
-(`[llm] early_speech`); 58 testes.
+(`[llm] early_speech`); 59 testes.
+
+## Sessão 03
+Núcleo holográfico 3D com temas (ciano/âmbar/carmesim); relatório de voz e Obsidian em `reports/`.
+Decisão pendente do usuário: voz (Kokoro já pronto × Qwen3-TTS com GPU × Pocket TTS) e integração com Obsidian.
 
 ## Próximas tarefas
 1. **Próxima tarefa exata:** no Windows, rodar `scripts\install_windows.bat` → `python scripts\doctor.py` → corrigir

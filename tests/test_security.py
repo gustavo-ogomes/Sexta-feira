@@ -103,3 +103,12 @@ async def test_cancel_denies(bus):
     asyncio.get_running_loop().call_later(0.05, cancel.set)
     d = await pm.authorize("x", {}, RiskLevel.HIGH, _conf(), cancel=cancel)
     assert not d.allowed and "interrompida" in d.reason
+
+
+def test_obsidian_internal_folders_blocked(tmp_path):
+    import pytest
+    from sexta.security.paths import PathGuard, PathPolicyError
+    root = tmp_path / "vault"; (root / ".obsidian").mkdir(parents=True)
+    g = PathGuard([str(root)])
+    with pytest.raises(PathPolicyError):
+        g.check(str(root / ".obsidian" / "workspace.json"))

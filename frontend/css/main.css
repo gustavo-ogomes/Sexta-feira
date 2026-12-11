@@ -16,6 +16,9 @@
   --f-title: Rajdhani, "Segoe UI", sans-serif; --f-body: "Exo 2", "Segoe UI", sans-serif; --f-mono: "JetBrains Mono", Consolas, monospace;
   --left-w: 270px; --right-w: 360px; --top-h: 64px; --ease: cubic-bezier(.2, .8, .2, 1);
 }
+body[data-theme="ambar"] { --accent: var(--cyan); --cyan: #ffa840; --ice: #fff1de; --line: rgba(255, 190, 120, .16); --line-2: rgba(255, 190, 120, .32); --glass: rgba(255, 180, 110, .05); --glass-2: rgba(255, 180, 110, .085); --text: #f5e6d3; --muted: #a3896f; }
+body[data-theme="carmesim"] { --accent: var(--cyan); --cyan: #ff4a52; --ice: #ffe3e3; --line: rgba(255, 120, 120, .16); --line-2: rgba(255, 120, 120, .32); --glass: rgba(255, 110, 110, .05); --glass-2: rgba(255, 110, 110, .085); --text: #f5d9d9; --muted: #a37373; }
+#set-theme { background: var(--bg-1); color: var(--text); border: 1px solid var(--line-2); border-radius: 6px; padding: 3px 6px; font: 400 12px var(--f-body); margin-left: auto; }
 body[data-state="listening"] { --accent: var(--cyan); }
 body[data-state="processing"] { --accent: var(--amber); }
 body[data-state="searching"] { --accent: var(--mint); }
