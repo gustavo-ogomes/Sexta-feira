@@ -210,3 +210,22 @@ async def test_unapproved_skill_is_injected_and_taints_turn(settings):
         assert store.uses().get(sk.id) == 1
     finally:
         await app.shutdown()
+
+
+def test_learner_schedule_and_topics(settings, tmp_path, memory, bus):
+    import datetime as dt
+    v, store = make_store(tmp_path, memory)
+    settings.learning.interests = ["tema a"]
+    learner = Learner(settings, bus, memory, FakeAgent([]), FakeWeb(), store, FakeRegistry())
+    night = dt.datetime(2026, 1, 2, 2, 0)
+    learner.last_interaction = lambda: None
+    assert learner._should_study(night)
+    assert not learner._should_study(dt.datetime(2026, 1, 2, 14, 0))
+    memory.kv_set("learning_last_session_date", "2026-01-02")
+    assert not learner._should_study(night)
+    assert learner.pick_topics(3) == ["tema a"]
+    memory.kv_set("learning_done", ["tema-a"])
+    assert learner.pick_topics(3) == []
+    sk, _ = store.save(store.validate(dict(SPEC)))
+    assert learner.pick_topics(3) == [f"{sk.nome} (aprofundar)"]
+    v.close()

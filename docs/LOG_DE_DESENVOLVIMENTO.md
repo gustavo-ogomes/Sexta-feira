@@ -54,4 +54,9 @@
   esfera interna contrarrotativa, anéis giroscópicos inclinados com contas de luz, escala graduada numerada, arcos
   com colchetes, anel de voz radial e leitura real do nível de áudio. Temas de cor: ciano, âmbar e carmesim (painel ⚙).
 - Segurança: pastas internas do Obsidian (`.obsidian`, `.trash`, `.smart-env`) bloqueadas no PathGuard.
-- 59 testes automatizados passando.
+- Kokoro (pf_dora, modelo int8) como voz padrão; normalizador pt-BR para a leitura (números, horas, dinheiro, siglas).
+- Cérebro Obsidian: `sexta/brain/vault.py` (índice FTS5 + grafo), `skills.py` (habilidades como notas, validação contra
+  injeção/ferramentas de risco), `learner.py` (estudo noturno: lacunas → interesses → aprofundar), ferramentas do cérebro,
+  habilidades no prompt (não aprovadas exigem confirmação), anúncio ao acordar + mapa neural 3D (`frontend/js/brain.js`),
+  aba Habilidades. Guia: `docs/CEREBRO.md`.
+- 70 testes automatizados passando.

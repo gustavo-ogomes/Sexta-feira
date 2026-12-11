@@ -56,7 +56,7 @@ docs/         pesquisa, stack, arquitetura, design, testes/limitações, status,
 ## Documentação
 
 `docs/01_PESQUISA_TECNICA.md` · `docs/02_STACK_TECNOLOGICA.md` · `docs/03_ARQUITETURA.md` ·
-`docs/04_IDENTIDADE_E_DESIGN.md` · `docs/05_TESTES_E_LIMITACOES.md` · `docs/VOZ.md` · `docs/SPOTIFY.md` ·
+`docs/04_IDENTIDADE_E_DESIGN.md` · `docs/05_TESTES_E_LIMITACOES.md` · `docs/VOZ.md` · `docs/CEREBRO.md` · `docs/SPOTIFY.md` ·
 `HANDOFF_CODEX.md`
 
 ## Segurança (resumo)

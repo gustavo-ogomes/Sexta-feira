@@ -42,6 +42,10 @@ Por isso cada item abaixo diz **como** foi verificado.
 | Previsão do tempo (Open-Meteo) | 🟡 | sem rede externa aqui; caminho sem cidade em pytest |
 | Leitura de DOCX/ODT / PDF (pypdf) | ✅ DOCX/ODT / 🟡 PDF com texto | pytest; PDF só testado com página em branco |
 | Janela pywebview, bandeja, atalho global, autostart | 🟡 | só Windows |
+| Kokoro (pf_dora, int8) + normalizador pt-BR | ✅ Linux / 🟡 Windows | síntese real no contêiner (RTF ≈0,36); pytest do normalizador |
+| Cérebro: índice do cofre, habilidades, validação, grafo | ✅ | pytest (`tests/test_brain_learning.py`) |
+| Estudo autônomo (agenda, sessão, anúncio ao acordar) | ✅ simulado / 🟡 real | provedor roteirizado + web falsa; falta Ollama + internet reais |
+| Mapa neural 3D e aba Habilidades | ✅ | Playwright headless, sem erros de console |
 
 ## Desempenho (estimado, a medir no Windows)
 - Standby: só captura de áudio + Vosk com gramática (esperado < 5% de um núcleo). UI oculta pausa a animação

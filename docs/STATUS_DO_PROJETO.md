@@ -1,6 +1,6 @@
 # Status do projeto
 
-**Última atualização:** 11/12/2026 (sessão 02)
+**Última atualização:** 11/12/2026 (sessão 03)
 **Etapa atual:** 6–7 (integrações, testes e refinamento)
 **Branch:** `claude/lucid-gates-kxdqwh` · **Sincronização remota:** push OK em todos os checkpoints
 
@@ -35,13 +35,19 @@ preserva acentos; `window_control`, `screenshot`, `daily_briefing`; histórico d
 
 ## Sessão 03
 Núcleo holográfico 3D com temas (ciano/âmbar/carmesim); relatório de voz e Obsidian em `reports/`.
-Decisão pendente do usuário: voz (Kokoro já pronto × Qwen3-TTS com GPU × Pocket TTS) e integração com Obsidian.
+**Voz padrão: Kokoro** (`pf_dora`, int8, local) com normalizador de texto pt-BR (números, horas, R$, siglas).
+**Cérebro Obsidian** (`docs/CEREBRO.md`): cofre próprio `data/cerebro`, cofre do usuário somente leitura, índice FTS5,
+habilidades aprendidas sozinha (estudo noturno na web, validadas), aplicadas no prompt, anúncio ao acordar,
+mapa neural 3D e aba Habilidades; 5 ferramentas novas (`vault_search`, `vault_read`, `list_skills`,
+`show_brain_map`, `study_now`); 70 testes.
+Futuro (pedido do usuário): treinar um modelo de voz próprio.
 
 ## Próximas tarefas
 1. **Próxima tarefa exata:** no Windows, rodar `scripts\install_windows.bat` → `python scripts\doctor.py` → corrigir
    cada falha apontada → `python -m sexta` e percorrer o checklist de `HANDOFF_CODEX.md` §10.
-2. Decisões do usuário: voz definitiva (ElevenLabs/Kokoro) e nome definitivo.
-3. Validar barge-in com fone e a fala antecipada com Ollama real; PyInstaller.
+2. No Windows: abrir `data/cerebro` no Obsidian; com Ollama ativo, "estude sobre organização de estudos" e conferir habilidade, anúncio e mapa (ver `docs/CEREBRO.md`).
+3. Decisão do usuário: nome definitivo; depois, treinar voz própria.
+4. Validar barge-in com fone e a fala antecipada com Ollama real; PyInstaller.
 
 ## Último commit
 Ver `git log -1` (atualizado a cada checkpoint).

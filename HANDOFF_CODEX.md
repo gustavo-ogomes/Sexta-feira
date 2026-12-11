@@ -53,6 +53,9 @@ Ver tabela completa em `docs/05_TESTES_E_LIMITACOES.md` (✅ testado aqui / 🟡
   alto-falante pode atrapalhar; validar com fone de ouvido. Fala sintetizada frase a frase; botão/atalho Parar interrompe na hora.
 - Previsão do tempo (Open-Meteo) e lembretes testados só com dados locais/sem rede externa.
 - Sem empacotamento (PyInstaller) e sem instalador.
+- Cérebro/aprendizado (`docs/CEREBRO.md`): testado com provedor roteirizado e web falsa; falta sessão real com Ollama +
+  internet e a abertura de `data/cerebro` no Obsidian. Kokoro validado em Linux (RTF ≈0,36); validar no Windows.
+- Kokoro depende de phonemizer/espeak-ng (GPL-3.0) — avaliar se a distribuição futura exige alternativa.
 
 ## 8. Problemas encontrados
 - Contêiner de desenvolvimento sem rede externa (só PyPI/npm) e sem áudio → testes com fixtures/servidores falsos.
@@ -61,7 +64,7 @@ Ver tabela completa em `docs/05_TESTES_E_LIMITACOES.md` (✅ testado aqui / 🟡
 
 ## 9. Decisões pendentes (do usuário)
 1. Nome definitivo (proposta ASTÉRIA) → muda `[assistant] name` e, se inventado, exige wake word treinada.
-2. Voz: ElevenLabs (pago) × Kokoro/Piper (local). Passos em `docs/VOZ.md`.
+2. Voz: Kokoro aplicado (local); próximo passo pedido: treinar voz própria. ElevenLabs só se o usuário autorizar.
 3. Usar Spotify Premium + app de desenvolvedor? (`docs/SPOTIFY.md`)
 4. Modelo local (qwen3:8b × qwen3:4b) conforme a RAM do PC.
 
@@ -74,7 +77,9 @@ checklist abaixo, corrigindo o que falhar (prioridade: janela/bandeja → microf
 4. "Abra o Spotify", "Coloque Highway to Hell", "Mostre quanto espaço tenho no disco C", "Feche o aplicativo que está aberto" (deve pedir confirmação).
 5. "Mostre as notícias" com feeds reais (`python scripts/check_feeds.py` antes; corrigir URLs quebradas em `config/default.toml`).
 6. Painel ⚙ Sistema: todos os itens verdes que deveriam estar; "Resumo do dia"; histórico na gaveta Memória.
-7. Medir CPU em standby e com a UI aberta; registrar em `docs/05`.
+7. Cérebro: "estude sobre organização de estudos" (Ollama + internet) → habilidade em `data/cerebro/Habilidades`, aviso
+   falado e mapa neural; aba Habilidades: aprovar/desativar; abrir `data/cerebro` no Obsidian.
+8. Medir CPU em standby e com a UI aberta; registrar em `docs/05`.
 
 ## 11. Último checkpoint confirmado
 Ver `git log -1` na branch `claude/lucid-gates-kxdqwh` (o hash exato está em `docs/STATUS_DO_PROJETO.md`).

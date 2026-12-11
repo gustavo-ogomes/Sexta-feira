@@ -124,6 +124,13 @@ class Learner:
                 out.append(c)
             if len(out) >= n:
                 break
+        if not out:   # temas esgotados: aprofunda as habilidades mais antigas (nova versão com mais fontes)
+            for sk in sorted(self.skills.all(), key=lambda k: k.aprendida):
+                c = f"{sk.nome} (aprofundar)"
+                if slugify(c) not in done:
+                    out.append(c)
+                if len(out) >= n:
+                    break
         return out
 
     # -------------------------------------------------------------- sessão de estudo
@@ -141,10 +148,15 @@ class Learner:
         if provider is None:
             await self.bus.publish("learning.status", {"text": "Estudo adiado: nenhum modelo de IA disponível."})
             return []
+        todo = self.pick_topics(self.cfg.max_skills_per_session, topics)
+        if not todo:
+            if reason == "noturno":
+                self.memory.kv_set("learning_last_session_date", dt.date.today().isoformat())
+            await self.bus.publish("learning.status", {"text": "Nada novo para estudar: acrescente interesses em [learning]."})
+            return []
         self.running = True
         self._cancel.clear()
         learned: list[dict] = []
-        todo = self.pick_topics(self.cfg.max_skills_per_session, topics)
         await self.bus.publish("learning.started", {"reason": reason, "topics": todo})
         self.skills.diary(f"Sessão de estudo ({reason}) iniciada. Temas: {', '.join(todo) or 'nenhum'}.")
         try:
@@ -168,7 +180,8 @@ class Learner:
         finally:
             self.running = False
             self.memory.kv_set("learning_last_session", time.time())
-            self.memory.kv_set("learning_last_session_date", dt.date.today().isoformat())
+            if reason == "noturno":   # estudo manual durante o dia não impede o da madrugada
+                self.memory.kv_set("learning_last_session_date", dt.date.today().isoformat())
             if learned:
                 un = self.unannounced()
                 self.memory.kv_set("learning_unannounced", un + [{"id": l["id"], "nome": l["nome"]} for l in learned])
