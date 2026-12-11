@@ -3,6 +3,7 @@ import { CoreScene, THEMES } from "./core.js";
 import { Link } from "./ws.js";
 import { NewsBoard } from "./news.js";
 import { BrainMap } from "./brain.js";
+import { Briefing, Toasts } from "./briefing.js";
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -19,7 +20,8 @@ const TOOL_LABEL = { open_app: "Abrir aplicativo", close_app: "Fechar aplicativo
   vault_search: "Busca nas notas", vault_read: "Ler nota", list_skills: "Habilidades", show_brain_map: "Mapa neural", study_now: "Estudar" };
 
 const scene = new CoreScene($("#scene"));
-window.__core = scene;   // depuração/testes visuais
+window.__core = scene;
+let briefing = null;     // apresentação de notícias (criada mais abaixo)   // depuração/testes visuais
 function applyTheme(name) {
   if (!THEMES[name]) name = "ciano";
   scene.setTheme(name); document.body.dataset.theme = name; localStorage.setItem("sexta.theme", name);
@@ -70,7 +72,9 @@ function setState(s, detail = "") {
 function setLayout(mode) {
   ui.layout = mode;
   document.body.classList.toggle("layout-news", mode === "news");
-  document.body.classList.toggle("layout-conversation", mode !== "news");
+  document.body.classList.toggle("layout-briefing", mode === "briefing");
+  document.body.classList.toggle("layout-conversation", mode !== "news" && mode !== "briefing");
+  if (mode !== "briefing" && briefing?.active) briefing.close();
   scene.setLayout(mode);
 }
 addEventListener("resize", () => scene.setLayout(ui.layout));
@@ -179,7 +183,14 @@ const news = new NewsBoard($("#news"), {
 $("#news-refresh").onclick = () => link.send("ui.news", { categories: news.selectedCategories() });
 $("#news-close").onclick = () => setLayout("conversation");
 $("#btn-news").onclick = () => { setLayout("news"); link.send("ui.news", {}); };
-link.on("ui.layout", (d) => { if (d.mode === "brain") openBrain(d.highlight || []); else { closeBrain(); setLayout(d.mode === "news" ? "news" : "conversation"); } });
+$("#news-present") && ($("#news-present").onclick = () => link.send("ui.text", { text: "apresente as notícias" }));
+link.on("ui.layout", (d) => { if (d.mode === "brain") openBrain(d.highlight || []); else { closeBrain(); setLayout(["news", "briefing"].includes(d.mode) ? d.mode : "conversation"); } });
+briefing = new Briefing($("#briefing"), { onOpen: (url) => link.send("ui.open_url", { url }), onClose: () => { link.send("ui.stop"); setLayout("conversation"); } });
+link.on("news.briefing", (d) => {
+  if (d.stage === "start") { setLayout("briefing"); briefing.start(d.items || []); }
+  else if (d.stage === "end") { if (d.items && !d.items.length) setLayout("conversation"); else briefing.end(); }
+});
+link.on("news.focus", (d) => { if (!briefing.active) setLayout("briefing"); briefing.focus(d.id); });
 link.on("news.progress", (d) => { if (d.stage === "start") news.start(d.feeds); else news.feed(d); });
 link.on("news.item", (d) => news.upsert(d));
 link.on("news.update", (d) => news.update(d));
@@ -358,7 +369,7 @@ $("#btn-stop").onclick = () => { stopAudio(); link.send("ui.stop"); };
 $("#chip-mic").onclick = () => link.send("ui.mic", { enabled: !ui.voice.mic });
 document.querySelectorAll("[data-win]").forEach((b) => b.onclick = () => link.send("ui.window", { mode: b.dataset.win }));
 addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { if (!$("#confirm").hidden) answerConfirm(false); else if (!$("#drawer").hidden) $("#drawer").hidden = true; else if (!$("#sysdrawer").hidden) $("#sysdrawer").hidden = true; else if (!$("#skdrawer").hidden) $("#skdrawer").hidden = true; else if (!brainEl.hidden) closeBrain(); else { stopAudio(); link.send("ui.stop"); } }
+  if (e.key === "Escape") { if (!$("#confirm").hidden) answerConfirm(false); else if (!$("#drawer").hidden) $("#drawer").hidden = true; else if (!$("#sysdrawer").hidden) $("#sysdrawer").hidden = true; else if (!$("#skdrawer").hidden) $("#skdrawer").hidden = true; else if (!brainEl.hidden) closeBrain(); else if (briefing?.active) { link.send("ui.stop"); setLayout("conversation"); } else { stopAudio(); link.send("ui.stop"); } }
   if (e.key === "/" && document.activeElement !== $("#input")) { e.preventDefault(); $("#input").focus(); }
 });
 
@@ -461,3 +472,13 @@ link.on("learning.finished", (d) => {
   if (!$("#skdrawer").hidden) link.send("ui.skills.list");
   if (!brainEl.hidden) link.send("ui.brain.graph", { highlight: (d.learned || []).map((l) => l.id) });
 });
+
+// ------------------------------------------------------------------ notificações flutuantes
+const toasts = new Toasts($("#toasts"));
+window.__toasts = toasts;
+link.on("learning.skill", (d) => toasts.show({ title: d.new ? "Nova habilidade" : "Habilidade atualizada", text: d.nome, kind: "gold", icon: "⌬", ttl: 9000, onClick: () => openBrain([d.id]) }));
+link.on("learning.started", (d) => toasts.show({ title: "Estudando", text: (d.topics || []).join(" · "), icon: "◎", ttl: 5000 }));
+link.on("reminder.due", (d) => toasts.show({ title: "Lembrete", text: d.text, kind: "warn", icon: "⏰", ttl: 15000 }));
+link.on("news.done", (d) => { if (ui.layout !== "news" && !briefing.active && d.items?.length) toasts.show({ title: "Notícias atualizadas", text: `${d.items.length} notícias · toque para apresentar`, icon: "◉", onClick: () => link.send("ui.text", { text: "apresente as notícias" }) }); });
+link.on("confirm.request", (c) => { if (document.hidden) return; toasts.show({ title: "Autorização necessária", text: c.title, kind: "warn", icon: "!", ttl: 5000 }); });
+link.on("tool.finished", (d) => { if (!d.ok && ui.layout === "briefing") toasts.show({ title: TOOL_LABEL[d.tool] || d.tool, text: d.message, kind: "fail", icon: "×" }); });

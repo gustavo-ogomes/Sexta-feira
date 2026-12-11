@@ -78,6 +78,7 @@ class Turn:
     id: str = field(default_factory=lambda: uuid.uuid4().hex[:10])
     tainted: bool = False             # conteúdo externo entrou no contexto deste turno
     cancel: asyncio.Event = field(default_factory=asyncio.Event)
+    followup: dict[str, Any] = field(default_factory=dict)   # ação do orquestrador após a resposta (ex.: apresentar notícias)
 
 
 @dataclass

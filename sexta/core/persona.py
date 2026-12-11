@@ -68,3 +68,34 @@ class Persona:
         voce = "o senhor" if t == "senhor" else ("a senhora" if t == "senhora" else "você")
         return (f"{saud}, {t}. Tenho novidades. Enquanto {voce} {away}, estudei e {what}. "
                 f"Já está no meu cérebro. Veja como ficou o meu mapa neural.")
+
+    ORDINALS = ("Primeiro", "Em seguida", "Também", "Outra notícia", "Mais uma", "Ainda", "Além disso", "Por fim")
+
+    def news_line(self, item, idx: int, total: int) -> str:
+        """Narração de uma notícia: título, essência do resumo, fonte e quando foi publicada."""
+        import re as _re
+        lead = "Por fim" if idx == total - 1 and total > 1 else self.ORDINALS[min(idx, len(self.ORDINALS) - 2)]
+        cat = (item.public().get("category_label") or "").lower()
+        title = item.title.rstrip(" .")
+        summary = _re.split(r"(?<=[.!?])\s+", (item.summary or "").strip())[0] if item.summary else ""
+        if summary and (len(summary) < 25 or summary.lower().startswith(title.lower()[:40])):
+            summary = ""
+        summary = summary[:220].rsplit(" ", 1)[0] + "…" if len(summary) > 220 else summary
+        when = ""
+        if item.age_hours is not None:
+            h = item.age_hours
+            when = (" há poucos minutos" if h < 1 else f" há {round(h)} hora{'s' if round(h) != 1 else ''}" if h < 24
+                    else f" há {round(h / 24)} dia{'s' if round(h / 24) != 1 else ''}")
+        also = item.extra.get("also") or []
+        src = f"Publicado por {item.source}{when}" + (f", e confirmado por mais {len(also)} fonte{'s' if len(also) > 1 else ''}" if also else "")
+        parts = [f"{lead}, em {cat}: {title}." if cat else f"{lead}: {title}."]
+        if summary:
+            parts.append(summary if summary.endswith((".", "!", "?", "…")) else summary + ".")
+        parts.append(src + ".")
+        return " ".join(parts)
+
+    def news_close(self) -> str:
+        t = self.title
+        return self.rng.choice([f"Essas são as principais, {t}. Quer que eu aprofunde alguma?",
+                                f"É isso por enquanto, {t}. Posso abrir qualquer uma delas.",
+                                f"Esse é o panorama, {t}. Quer detalhes de alguma notícia?"])

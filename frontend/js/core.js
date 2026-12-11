@@ -114,7 +114,8 @@ export class CoreScene {
   setLevel(v) { this.levelTarget = Math.max(0, Math.min(1, v)); }
   setLayout(mode) {
     const small = this.w < 640;
-    if (mode === "news") this.layout = { x: small ? 0.85 : 118 / this.w, y: small ? 0.09 : (64 + 84) / this.h, scale: small ? 0.22 : 0.34 };
+    if (mode === "briefing") this.layout = { x: 0.5, y: small ? 0.08 : (64 + 34) / this.h, scale: small ? 0.14 : 0.16 };
+    else if (mode === "news") this.layout = { x: small ? 0.85 : 118 / this.w, y: small ? 0.09 : (64 + 84) / this.h, scale: small ? 0.22 : 0.34 };
     else if (small) this.layout = { x: 0.5, y: 0.27, scale: 0.62 };
     else this.layout = { x: 0.5, y: 0.45, scale: 1 };
   }

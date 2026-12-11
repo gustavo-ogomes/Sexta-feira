@@ -85,6 +85,7 @@
     </div>
     <div class="news-filters" id="news-filters"></div>
     <div class="news-actions">
+      <button class="btn ghost" id="news-present" title="A Sexta narra as principais, uma a uma">Apresentar</button>
       <button class="btn ghost" id="news-refresh">Atualizar</button>
       <button class="btn ghost" id="news-close">Fechar painel</button>
     </div>
@@ -162,6 +163,21 @@
   <div id="sys-body"></div>
   <div class="drawer-actions"><button class="btn" id="sys-refresh">atualizar</button></div>
 </aside>
+
+<!-- Apresentação de notícias (briefing) -->
+<section class="briefing" id="briefing" hidden aria-label="Apresentação de notícias" aria-live="polite">
+  <header class="bf-head">
+    <span class="bf-title">BRIEFING</span><span class="bf-count">00 / 00</span>
+    <span class="bf-gap" aria-hidden="true"></span>
+    <span class="bf-bar"></span>
+    <button class="link bf-close" title="Fechar (Esc)">fechar</button>
+  </header>
+  <div class="bf-stage"></div>
+  <div class="bf-next"></div>
+</section>
+
+<!-- Notificações flutuantes -->
+<div class="toasts" id="toasts" aria-live="polite"></div>
 
 <!-- Mapa neural -->
 <section class="brain" id="brain" hidden aria-label="Mapa neural">

@@ -178,3 +178,29 @@ async def test_early_speech_speaks_first_sentence_once(settings):
         assert " ".join(spoken) == reply                      # nada repetido, nada perdido
     finally:
         await app.shutdown()
+
+
+async def test_news_briefing_focuses_each_item_in_order(settings):
+    import time as _t
+    from sexta.news.aggregator import NewsItem
+    settings.llm.chain = ["offline"]
+    app = SextaApp(settings, Options(voice=False, prefetch=False, telemetry=False))
+    events = []
+    app.bus.subscribe("*", lambda t, d: events.append((t, d)))
+    await app.start()
+    try:
+        news = app.services["news"]
+        news.last_result = [NewsItem(id=f"n{i}", title=f"Notícia {i}", link=f"https://x/{i}", source="Fonte", category="ciencia",
+                                     published=None, summary="Resumo com detalhes suficientes para narrar.", age_hours=3)
+                            for i in range(3)]
+        news.last_fetch = _t.time()
+        await app.orch.handle_text("me conte as notícias")
+        await asyncio.wait_for(app.orch._task, 10)
+        seq = [t for t, d in events if t in ("news.briefing", "news.focus")]
+        assert seq == ["news.briefing", "news.focus", "news.focus", "news.focus", "news.briefing"]
+        assert [d["id"] for t, d in events if t == "news.focus"] == ["n0", "n1", "n2"]
+        assert any(t == "ui.layout" and d.get("mode") == "briefing" for t, d in events)
+        line = app.persona.news_line(news.last_result[2], 2, 3)
+        assert line.startswith("Por fim, em ciência: Notícia 2.") and "há 3 horas" in line
+    finally:
+        await app.shutdown()

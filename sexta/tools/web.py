@@ -103,4 +103,24 @@ class GetNews(Tool):
                                 f"fontes.", {"top": brief, "window_hours": agg.cfg.window_hours}, untrusted=True)
 
 
-TOOLS = [WebSearchTool(), ReadWebpage(), Wikipedia(), GetNews()]
+class PresentArgs(Args):
+    categories: list[str] = Field(default_factory=list, description="Categorias (vazio = todas)")
+    count: int = Field(5, ge=1, le=8, description="Quantas notícias apresentar")
+
+
+class PresentNews(Tool):
+    name = "present_news"
+    description = ("Apresenta as principais notícias uma a uma, falando sobre cada uma com o cartão em destaque no centro "
+                   "da tela. Use quando o usuário pedir para contar, ler, apresentar ou resumir as notícias em voz.")
+    Args = PresentArgs
+    risk = RiskLevel.READ
+
+    async def run(self, args: PresentArgs, ctx: ToolContext) -> ToolResult:
+        if ctx.turn is None:
+            return ToolResult(False, "Apresentação indisponível fora de uma conversa.")
+        ctx.turn.followup["present_news"] = {"categories": args.categories, "count": args.count}
+        return ToolResult(True, "Apresentação das notícias preparada; ela começa logo após esta resposta. "
+                                "Responda apenas com uma frase curta de introdução, sem listar notícias.")
+
+
+TOOLS = [WebSearchTool(), ReadWebpage(), Wikipedia(), GetNews(), PresentNews()]

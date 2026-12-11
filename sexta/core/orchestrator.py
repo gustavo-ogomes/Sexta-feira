@@ -185,7 +185,11 @@ class Orchestrator:
         offer, self.pending_offer = self.pending_offer, None
         if offer == "news":
             if YES_RE.match(n):
-                text = "Sim, mostre as principais notícias da última noite, organizadas no painel."
+                self._touch()
+                turn = Turn(text, source)
+                self._turn = turn
+                self._task = asyncio.get_running_loop().create_task(self._briefing_task(turn, {}))
+                return
             elif NO_RE.match(n):
                 self._touch()
                 await self.say(f"Tudo bem, {self.persona.title}. Estou à disposição.")
@@ -233,9 +237,53 @@ class Orchestrator:
             if reply.startswith(early.spoken):
                 rest = reply[len(early.spoken):]
                 limit = max(0, limit - len(early.spoken))
+        if turn.followup.get("present_news") is not None:
+            if rest.strip() and limit:
+                if not await self.say(speakable(rest, 160), kind="reply", show=False):
+                    return
+            await self.present_news(**turn.followup["present_news"])
+            await self.after_reply(turn.source)
+            return
         if rest.strip() and limit:
             await self.say(speakable(rest, limit), kind="reply", show=False)
         await self.after_reply(turn.source)
+
+    async def _briefing_task(self, turn: Turn, opts: dict) -> None:
+        try:
+            await self.present_news(**opts)
+        except Exception:  # noqa: BLE001
+            log.exception("Falha na apresentação das notícias")
+            await self.error("Não consegui apresentar as notícias agora.")
+            return
+        await self.after_reply(turn.source)
+
+    async def present_news(self, categories: list[str] | None = None, count: int = 5) -> bool:
+        """Apresentação guiada: cada notícia vai ao centro da tela enquanto é narrada; as já narradas se
+        organizam nos arredores. Interrompível a qualquer momento (parar / barge-in)."""
+        news = self.services.get("news")
+        if news is None:
+            return False
+        await self.bus.publish("ui.layout", {"mode": "briefing"})
+        fresh = news.last_result and news.last_fetch and time.time() - news.last_fetch < 1800 and not categories
+        if not fresh:
+            await self.set_state(S.SEARCHING, "get_news")
+            await news.collect(categories or None, emit=False)
+        items = [i for i in news.last_result if not categories or i.category in categories][:max(1, min(8, count))]
+        if not items:
+            await self.bus.publish("news.briefing", {"stage": "end", "items": []})
+            await self.say(f"Não consegui obter notícias agora, {self.persona.title}. Verifique a conexão.", kind="news")
+            return False
+        await self.bus.publish("news.briefing", {"stage": "start", "items": [i.public() for i in items]})
+        completed = True
+        for idx, item in enumerate(items):
+            await self.bus.publish("news.focus", {"id": item.id, "index": idx, "total": len(items)})
+            if not await self.say(self.persona.news_line(item, idx, len(items)), kind="news", show=False):
+                completed = False
+                break
+        await self.bus.publish("news.briefing", {"stage": "end", "completed": completed})
+        if completed:
+            await self.say(self.persona.news_close(), kind="news", show=False)
+        return completed
 
     async def after_reply(self, source: str) -> None:
         if source == "voice" and self.voice and self.voice.enabled:

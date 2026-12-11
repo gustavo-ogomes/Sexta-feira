@@ -72,6 +72,9 @@ def route(text: str) -> ToolCall | None:
         return ToolCall("disk_usage", {"drive": (m.group(1) or "c").upper()})
     if re.search(r"\b(informacoes do sistema|status do sistema|como esta o (pc|computador)|uso de (cpu|memoria))\b", t):
         return ToolCall("system_info", {})
+    if re.search(r"\b(conte|conta|apresente|apresenta|leia|le|fale|fala|narre|resuma|resume)\b.*\b(noticias?|manchetes)\b", t):
+        cats = sorted({v for k, v in CATS.items() if re.search(rf"\b{k}\b", t)})
+        return ToolCall("present_news", {"categories": cats})
     if re.search(r"\bnoticias?|manchetes\b", t):
         cats = sorted({v for k, v in CATS.items() if re.search(rf"\b{k}\b", t)})
         return ToolCall("get_news", {"categories": cats})
@@ -148,6 +151,8 @@ def summarize_tool_result(name: str, content: str) -> str:
     if name == "get_news" and data.get("top"):
         tops = " ".join(f"{i + 1}. {n['title']}." for i, n in enumerate(data["top"][:3]))
         return f"{msg} Destaques: {tops}"
+    if name == "present_news" and payload.get("ok", True):
+        return "Claro. Vamos às principais notícias."
     if name == "find_files" and data.get("files"):
         return f"{msg} O mais recente é {data['files'][0]['name']}."
     return msg
