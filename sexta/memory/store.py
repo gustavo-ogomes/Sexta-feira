@@ -147,6 +147,18 @@ class MemoryStore:
             "SELECT c.id, c.started_at, c.title, COUNT(m.id) AS messages FROM conversations c "
             "LEFT JOIN messages m ON m.conversation_id=c.id GROUP BY c.id ORDER BY c.id DESC LIMIT ?", (limit,))
 
+    def conversation_preview(self, limit: int = 15) -> list[dict[str, Any]]:
+        """Conversas não vazias com a primeira fala do usuário como título."""
+        return self._all(
+            "SELECT c.id, c.started_at, COUNT(m.id) AS messages, "
+            "(SELECT content FROM messages WHERE conversation_id=c.id AND role='user' ORDER BY id LIMIT 1) AS first "
+            "FROM conversations c JOIN messages m ON m.conversation_id=c.id GROUP BY c.id ORDER BY c.id DESC LIMIT ?",
+            (limit,))
+
+    def delete_conversation(self, conversation_id: int) -> None:
+        self._exec("DELETE FROM messages WHERE conversation_id=?", (conversation_id,))
+        self._exec("DELETE FROM conversations WHERE id=?", (conversation_id,))
+
     def clear_history(self) -> None:
         self._exec("DELETE FROM messages")
         self._exec("DELETE FROM conversations")

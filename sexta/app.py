@@ -236,10 +236,19 @@ class SextaApp:
             await self.services["news"].collect(cats or None, emit=True)
         elif topic == "ui.memory.list":
             await self.server.send(ws, "memory.list", {"memories": self.memory.list_memories(),
-                                                       "conversations": self.memory.list_conversations(10),
+                                                       "conversations": self.memory.conversation_preview(15),
                                                        "audit": self.memory.audit_entries(30)})
         elif topic == "ui.memory.delete":
             self.memory.delete_memory(int(data.get("id", 0)))
+            await self.handle_ui("ui.memory.list", {}, ws)
+        elif topic == "ui.history.get":
+            cid = int(data.get("id", 0))
+            await self.server.send(ws, "history.messages", {"id": cid, "messages": self.memory.recent_messages(cid, 200)})
+        elif topic == "ui.history.delete":
+            cid = int(data.get("id", 0))
+            self.memory.delete_conversation(cid)
+            if o.conversation_id == cid:
+                o.conversation_id = None
             await self.handle_ui("ui.memory.list", {}, ws)
         elif topic == "ui.memory.clear":
             what = data.get("what")

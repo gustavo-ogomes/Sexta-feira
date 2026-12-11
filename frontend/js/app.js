@@ -245,7 +245,20 @@ link.on("status", (d) => {
 $("#btn-memory").onclick = () => { $("#drawer").hidden = false; link.send("ui.memory.list"); };
 $("#drawer-close").onclick = () => { $("#drawer").hidden = true; };
 link.on("memory.changed", () => { if (!$("#drawer").hidden) link.send("ui.memory.list"); });
+link.on("history.messages", (d) => {
+  const v = $("#conv-view"); v.hidden = false;
+  v.innerHTML = `<div class="row"><span>conversa #${d.id}</span><button class="link" id="conv-hide">fechar</button></div>` +
+    d.messages.map((m) => `<p class="cm ${m.role === "user" ? "u" : "a"}"><b>${m.role === "user" ? "Você" : "Assistente"}</b> ${esc(m.content)}</p>`).join("");
+});
+$("#drawer").addEventListener("click", (e) => {
+  const open = e.target.closest("[data-conv]"); const del = e.target.closest("[data-delconv]");
+  if (del) { if (confirm("Apagar esta conversa do histórico?")) link.send("ui.history.delete", { id: +del.dataset.delconv }); $("#conv-view").hidden = true; }
+  else if (open) { e.preventDefault(); link.send("ui.history.get", { id: +open.dataset.conv }); }
+  else if (e.target.id === "conv-hide") $("#conv-view").hidden = true;
+});
 link.on("memory.list", (d) => {
+  $("#conv-list").innerHTML = (d.conversations || []).length ? d.conversations.map((c) => `<li><span class="k">${new Date(c.started_at * 1000).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</span><p><a href="#" data-conv="${c.id}">${esc((c.first || "(sem texto)").slice(0, 70))}</a> <span class="muted">· ${c.messages} msg</span></p><button data-delconv="${c.id}" title="Apagar conversa">✕</button></li>`).join("")
+    : `<li><p class="muted">Nenhuma conversa registrada.</p></li>`;
   $("#mem-list").innerHTML = d.memories.length ? d.memories.map((m) => `<li><span class="k">${esc(m.kind)}</span><p>${esc(m.content)}</p><button data-del="${m.id}" title="Apagar">✕</button></li>`).join("")
     : `<li><p class="muted">Nenhuma memória guardada ainda. Diga, por exemplo: “lembre que eu prefiro respostas curtas”.</p></li>`;
   $("#audit-list").innerHTML = d.audit.map((a) => `<li>${new Date(a.ts * 1000).toLocaleString("pt-BR")} · <b>${esc(a.tool)}</b> [${esc(a.risk)}] <span class="${a.decision === "denied" ? "denied" : "ok"}">${esc(a.decision)}</span> — ${esc((a.result || "").slice(0, 90))}</li>`).join("");

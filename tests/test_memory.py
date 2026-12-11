@@ -32,3 +32,15 @@ def test_conversation_and_kv(memory):
     assert memory.kv_get("x") == {"a": 1}
     memory.audit("t", "read", {"a": 1}, "allowed", "ok")
     assert memory.audit_entries()[0]["tool"] == "t"
+
+
+def test_conversation_preview_and_delete(memory):
+    a = memory.new_conversation()
+    memory.add_message(a, "user", "que horas são")
+    memory.add_message(a, "assistant", "São 10h.")
+    b = memory.new_conversation()                       # vazia: não aparece
+    prev = memory.conversation_preview()
+    assert [c["id"] for c in prev] == [a] and prev[0]["first"] == "que horas são" and prev[0]["messages"] == 2
+    memory.delete_conversation(a)
+    assert memory.conversation_preview() == [] and memory.recent_messages(a) == []
+    assert b

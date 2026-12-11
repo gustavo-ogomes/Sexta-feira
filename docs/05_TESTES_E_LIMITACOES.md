@@ -14,7 +14,7 @@ Por isso cada item abaixo diz **como** foi verificado.
 | Núcleo (eventos, estados, orquestrador, interrupção) | ✅ | pytest (`test_activation_flow`), smoke test via WebSocket |
 | Interface (núcleo animado, estados, chat, telemetria, confirmação, memória, compacto) | ✅ | Chromium/Playwright, sem erros de console, capturas 1440×900 e 440×640 |
 | Painel de notícias (cartões progressivos, masonry, FLIP, filtros, datas, dedupe, relevância) | ✅ com feeds locais / 🟡 feeds reais | `scripts/fixture_feeds.py` + Playwright; parsing/ranking em pytest. Endereços reais dos feeds não puderam ser acessados daqui |
-| Memória (SQLite + FTS5, bloqueio de dados sensíveis, UI para ver/apagar) | ✅ | pytest |
+| Memória (SQLite + FTS5, bloqueio de dados sensíveis, UI para ver/apagar memórias e conversas) | ✅ | pytest |
 | Permissões (níveis de risco, confirmação vinculada ao hash, voz × clique, expiração, contaminação por conteúdo web) | ✅ | pytest (`test_security`, `test_agent_delete_*`, `test_web_content_taints_turn`) |
 | Limites de arquivos (raízes, `..`, symlink, segredos, executáveis) | ✅ | pytest |
 | Busca/organização de arquivos, lixeira | ✅ lógica / 🟡 no Windows | pytest em diretórios temporários |

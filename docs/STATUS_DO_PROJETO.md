@@ -15,7 +15,7 @@ fallback de provedores (Ollama → OpenAI-compat → offline) · memória SQLite
 (sistema, apps, arquivos incl. leitura de PDF/DOCX/ODT, web, notícias, Spotify, memória, UI, lembretes/temporizadores,
 previsão do tempo Open-Meteo, controle de janelas, resumo do dia, captura de tela) · voz (Vosk/openWakeWord/faster-whisper/VAD) · TTS (WinRT padrão → SAPI → nulo; Piper/Kokoro;
 ElevenLabs desligado; efeitos; fala frase a frase com fallback em tempo de execução) · casca desktop (pywebview, bandeja,
-atalho) · 55 testes.
+atalho) · 56 testes.
 
 ## Em desenvolvimento / pendente
 Validação no Windows (tudo marcado 🟡 em `docs/05`) · barge-in (opcional, validar) · empacotamento (PyInstaller).
@@ -28,7 +28,7 @@ Voz WinRT (vozes OneCore) como padrão; fallback de TTS em tempo de execução; 
 digitadas; lembretes/temporizadores persistentes (`set_reminder`, `list_reminders`, `cancel_reminder`) com aviso falado;
 `weather` (Open-Meteo, sem chave); leitura de PDF (pypdf opcional)/DOCX/ODT; fala sintetizada frase a frase; cartões de
 clima/lembretes na UI; barge-in opcional (`[activation] barge_in`); painel "Sistema" (⚙) com diagnóstico ao vivo e ajustes
-(falar/silenciar, barge-in; "salvar como padrão" grava só essas chaves em `data/ui_overrides.json`); roteador offline preserva acentos; 55 testes.
+(falar/silenciar, barge-in; "salvar como padrão" grava só essas chaves em `data/ui_overrides.json`); roteador offline preserva acentos; 56 testes.
 
 ## Próximas tarefas
 1. Validar no Windows (checklist em `HANDOFF_CODEX.md` §10).
