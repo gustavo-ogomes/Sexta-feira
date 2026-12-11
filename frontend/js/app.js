@@ -213,6 +213,11 @@ link.on("confirm.resolved", (d) => {
 // ------------------------------------------------------------------ sistema
 function openStatus() { $("#sysdrawer").hidden = false; $("#sys-body").innerHTML = `<p class="muted">Verificando…</p>`; link.send("ui.status"); }
 $("#btn-status").onclick = openStatus;
+$("#chip-ai").onclick = openStatus;
+$("#chip-voice").onclick = openStatus;
+$("#sys-body").addEventListener("click", (e) => {
+  if (e.target.id === "sp-connect") { e.target.disabled = true; e.target.textContent = "aguardando autorização no navegador…"; link.send("ui.spotify.connect"); }
+});
 $("#sys-refresh").onclick = openStatus;
 $("#sys-close").onclick = () => { $("#sysdrawer").hidden = true; };
 $("#set-speech").onchange = (e) => link.send("ui.setting", { key: "speech", value: e.target.checked });
@@ -229,7 +234,8 @@ link.on("status", (d) => {
     `<h3>Voz</h3>` + row("Microfone", v.mic ? "ativo" : (v.error || "desligado"), v.mic) + row("Palavra de ativação", v.wake || "—", !!v.wake) +
     row("Reconhecimento", v.stt || "—", !!v.stt) + row("Síntese", `${d.tts.provider} (${d.tts.sink})`, d.tts.enabled) +
     row("Cadeia de vozes", d.tts.chain.join(" → ")) + row("Ativação completa feita", v.armed ? "sim" : "não — diga a frase completa", v.armed) +
-    `<h3>Serviços</h3>` + row("Spotify", d.spotify.authorized ? "conectado" : d.spotify.configured ? "não autorizado" : "não configurado", d.spotify.authorized) +
+    `<h3>Serviços</h3>` + row("Spotify", d.spotify.authorized ? "conectado" : d.spotify.configured ? "não autorizado" : "não configurado (docs/SPOTIFY.md)", d.spotify.authorized) +
+    (d.spotify.configured && !d.spotify.authorized ? `<button class="btn" id="sp-connect">conectar Spotify</button>` : "") +
     row("Notícias", `${d.news.items} itens · ${ago}`, d.news.items > 0) + row("Lembretes pendentes", String(d.reminders)) +
     `<h3>Segurança</h3>` + row("Ferramentas autorizadas", String(d.tools)) + (d.roots.length ? d.roots.map((r) => row("Pasta permitida", r)).join("") : row("Pastas permitidas", "nenhuma encontrada")) +
     `<p class="muted small">SEXTA-FEIRA ${esc(d.version)} · ${esc(d.platform)}</p>`;

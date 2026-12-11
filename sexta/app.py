@@ -28,6 +28,7 @@ from .security.permissions import PermissionManager
 from .server.app import UIServer
 from .tools import all_tools, winapi
 from .tools.apps import AppIndex
+from .tools.base import ToolContext
 from .tools.registry import ToolRegistry
 from .tools.productivity import ReminderScheduler
 from .tools.spotify import SpotifyClient
@@ -89,6 +90,7 @@ class SextaApp:
         self._tasks.append(asyncio.create_task(asyncio.to_thread(apps.build)))
         self.agent = Agent(s, self.bus, self.memory, self.registry, build_providers(s), self.services)
         self.speaker = Speaker(s, self.bus)
+        self._bg: set[asyncio.Task] = set()
         self.persona = Persona(s.assistant)
         self.orch = Orchestrator(s, self.bus, self.state, self.memory, self.agent, self.speaker, self.permissions,
                                  self.persona, self.services)
@@ -255,6 +257,15 @@ class SextaApp:
                 await asyncio.to_thread(winapi.open_target, url)
         elif topic == "ui.standby":
             await o.go_standby()
+        elif topic == "ui.spotify.connect":
+            # Clique explícito do usuário; passa pela camada de ferramentas (validação, permissões, auditoria).
+            # Em segundo plano: a autorização espera o retorno do navegador por até 3 minutos.
+            async def connect() -> None:
+                ctx = ToolContext(self.settings, self.bus, self.memory, self.services, None)
+                await self.registry.call("spotify_connect", {}, ctx)
+                await self.server.send(ws, "status", await self.status())
+            self._bg.add(t := asyncio.get_running_loop().create_task(connect()))
+            t.add_done_callback(self._bg.discard)
         elif topic == "ui.status":
             if data.get("persist"):
                 save_overrides(self.settings.overrides_file or overrides_path(self.settings.root),
