@@ -12,6 +12,7 @@ import aiohttp
 from pydantic import Field, model_validator
 
 from .base import Args, RiskLevel, Tool, ToolContext, ToolResult
+from ..net import web_session
 
 log = logging.getLogger(__name__)
 
@@ -156,7 +157,7 @@ class Weather(Tool):
         if not city:
             return ToolResult(False, "Qual cidade? (Dica: defina [assistant] city em config/user.toml.)")
         try:
-            async with aiohttp.ClientSession() as s:
+            async with web_session() as s:
                 async with s.get("https://geocoding-api.open-meteo.com/v1/search",
                                  params={"name": city, "count": "1", "language": "pt", "format": "json"},
                                  timeout=aiohttp.ClientTimeout(total=6)) as r:

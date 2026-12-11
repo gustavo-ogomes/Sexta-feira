@@ -70,7 +70,7 @@ def route(text: str) -> ToolCall | None:
         return ToolCall("get_datetime", {})
     if m := re.search(r"\b(?:espaco|armazenamento)\b.*?\b(?:disco|unidade|drive)\s*([a-z])?\b", t):
         return ToolCall("disk_usage", {"drive": (m.group(1) or "c").upper()})
-    if re.search(r"\b(informacoes do sistema|status do sistema|como esta o (pc|computador)|uso de (cpu|memoria))\b", t):
+    if re.search(r"\b(informacoes do sistema|(status|estado|desempenho) do (sistema|pc|computador)|como (esta|anda|vai) o (sistema|pc|computador|notebook)|uso de (cpu|memoria|disco)|quanto de (memoria|ram|disco))\b", t):
         return ToolCall("system_info", {})
     if re.search(r"\b(conte|conta|apresente|apresenta|leia|le|fale|fala|narre|resuma|resume)\b.*\b(noticias?|manchetes)\b", t):
         cats = sorted({v for k, v in CATS.items() if re.search(rf"\b{k}\b", t)})

@@ -26,6 +26,7 @@ from pydantic import Field
 from ..config import Settings
 from . import winapi
 from .base import Args, RiskLevel, Tool, ToolContext, ToolResult
+from ..net import web_session
 
 log = logging.getLogger(__name__)
 
@@ -108,7 +109,7 @@ class SpotifyClient:
             await runner.cleanup()
         if not code:
             raise SpotifyError("Autorização recusada.")
-        async with aiohttp.ClientSession() as s:
+        async with web_session() as s:
             async with s.post(TOKEN_URL, data={"grant_type": "authorization_code", "code": code,
                                                "redirect_uri": self.redirect_uri, "client_id": self.client_id,
                                                "code_verifier": verifier}) as r:
@@ -186,7 +187,7 @@ class PlayMusic(Tool):
         client: SpotifyClient = ctx.services["spotify"]
         if client.authorized:
             try:
-                async with aiohttp.ClientSession() as s:
+                async with web_session() as s:
                     track = await client.search_track(s, args.query)
                     if not track:
                         return ToolResult(False, f"Não encontrei '{args.query}' no Spotify.")

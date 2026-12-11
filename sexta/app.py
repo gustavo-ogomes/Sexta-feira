@@ -415,6 +415,14 @@ class SextaApp:
         lt = self.services["learner"]._task
         if lt:
             lt.cancel()
+        # Encerra o turno em andamento ANTES de fechar memória/cérebro (ele ainda grava "(interrompido)").
+        turn = self.orch._task
+        if turn and not turn.done():
+            turn.cancel()
+            await asyncio.gather(turn, return_exceptions=True)
+        pending = [t for t in [*self._tasks, lt] if t and not t.done()]
+        if pending:
+            await asyncio.wait(pending, timeout=2)
         self.services["vault"].close()
         if self.orch.voice:
             self.orch.voice.stop()

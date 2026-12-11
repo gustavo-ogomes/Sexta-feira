@@ -13,6 +13,7 @@ import aiohttp
 
 from ..config import WebCfg
 from ..news.aggregator import UA, strip_html
+from ..net import web_session
 
 log = logging.getLogger(__name__)
 
@@ -67,7 +68,7 @@ class WebSearch:
         params = {"q": query, "format": "json", "language": "pt-BR"}
         if news:
             params["categories"] = "news"
-        async with aiohttp.ClientSession() as s:
+        async with web_session() as s:
             async with s.get(self.cfg.searxng_url.rstrip("/") + "/search", params=params,
                              timeout=aiohttp.ClientTimeout(total=self.cfg.fetch_timeout)) as r:
                 if r.status != 200:
@@ -78,7 +79,7 @@ class WebSearch:
 
     async def wikipedia(self, query: str, lang: str = "pt") -> dict[str, Any] | None:
         base = f"https://{lang}.wikipedia.org"
-        async with aiohttp.ClientSession(headers={"User-Agent": UA}) as s:
+        async with web_session() as s:
             async with s.get(f"{base}/w/api.php", params={"action": "opensearch", "search": query, "limit": "1",
                                                           "format": "json"},
                              timeout=aiohttp.ClientTimeout(total=10)) as r:
@@ -100,7 +101,7 @@ class WebSearch:
             raise ValueError("URL inválida.")
         if not await asyncio.to_thread(_is_public_host, u.hostname):
             raise ValueError("Endereço de rede local/privado não é permitido.")
-        async with aiohttp.ClientSession(headers={"User-Agent": UA}) as s:
+        async with web_session() as s:
             async with s.get(url, timeout=aiohttp.ClientTimeout(total=self.cfg.fetch_timeout)) as r:
                 ctype = r.headers.get("Content-Type", "")
                 if "html" not in ctype and "text" not in ctype:

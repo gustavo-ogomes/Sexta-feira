@@ -1,3 +1,5 @@
 -r requirements.txt
 pytest>=8
 pytest-asyncio>=0.23
+# Opcional: capturas automáticas (scripts/news_live_test.py) — depois: playwright install chromium
+playwright>=1.45

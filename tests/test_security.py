@@ -112,3 +112,17 @@ def test_obsidian_internal_folders_blocked(tmp_path):
     g = PathGuard([str(root)])
     with pytest.raises(PathPolicyError):
         g.check(str(root / ".obsidian" / "workspace.json"))
+
+
+async def test_cancelled_confirmation_denies_cleanly(bus):
+    """Cancelar a tarefa (ex.: encerrar o app) com uma confirmação aberta nega e limpa, sem erro mascarado."""
+    pm = PermissionManager(bus, timeout=30)
+    resolved = []
+    bus.subscribe("confirm.resolved", lambda t, d: resolved.append(d))
+    task = asyncio.create_task(pm.authorize("close_app", {"name": "x"}, RiskLevel.MEDIUM, _conf()))
+    await asyncio.sleep(0.05)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert not pm.pending
+    assert resolved and resolved[-1]["approved"] is False

@@ -83,6 +83,7 @@ class PermissionManager:
         if cancel is not None:
             cancel_task = loop.create_task(cancel.wait())
             waiters.append(cancel_task)
+        decision = Decision(False, "Confirmação cancelada (negado por padrão).")   # vale se a tarefa for cancelada
         try:
             done, _ = await asyncio.wait(waiters, timeout=self.timeout, return_when=asyncio.FIRST_COMPLETED)
             if pc.future in done:

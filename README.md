@@ -6,11 +6,14 @@ Windows, Spotify, lembretes e previsão do tempo. 100 % tecnologias gratuitas; n
 
 Nome interno: **SEXTA-FEIRA** (proposta de nome definitivo: **ASTÉRIA**, ver `docs/04_IDENTIDADE_E_DESIGN.md`).
 
-![Tela principal: núcleo holográfico, telemetria real e conversa](docs/img/principal.jpg)
+![Tela principal: núcleo holográfico, telemetria real e conversa](medias/02_tela_principal.jpg)
 
-| Apresentação de notícias | Mapa neural do cérebro |
+| Autorização de ação sensível | Mapa neural do cérebro |
 |---|---|
-| ![Briefing: a notícia narrada no centro, as anteriores acomodadas nas laterais](docs/img/briefing_noticias.jpg) | ![Habilidades, temas e notas ligados como neurônios](docs/img/mapa_neural.jpg) |
+| ![Toda ação que muda algo no PC pede autorização específica](medias/03_confirmacao.jpg) | ![Habilidades, temas e notas ligados como neurônios](medias/04_mapa_neural.jpg) |
+
+Mais capturas em [`medias/`](medias/). Para ver o **briefing com notícias reais** (fotos e manchetes dos feeds,
+narrados pela voz) e gerar capturas dele, rode `python scripts/news_live_test.py` (detalhes em `medias/README.md`).
 
 > O que funciona de verdade, o que foi testado e onde: `docs/STATUS_DO_PROJETO.md` e `docs/05_TESTES_E_LIMITACOES.md`.
 

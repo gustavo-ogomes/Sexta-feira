@@ -24,6 +24,7 @@ import aiohttp
 
 from ..config import FeedCfg, NewsCfg
 from ..core.events import EventBus
+from ..net import web_session
 
 log = logging.getLogger(__name__)
 
@@ -125,20 +126,34 @@ def _entry_datetime(entry: Any) -> dt.datetime | None:
     return None
 
 
+def _upscale(url: str) -> str:
+    """Pede a versão grande de miniaturas conhecidas (a notícia em foco ocupa o centro da tela)."""
+    url = re.sub(r"(ichef\.bbci\.co\.uk/(?:ace/(?:standard|ws)|news))/\d{2,4}/", r"\1/976/", url)
+    return url
+
+
 def _entry_image(entry: Any) -> str | None:
-    for key in ("media_content", "media_thumbnail"):
+    """Melhor imagem do item: a maior entre media:content/thumbnail, depois enclosure, depois <img> no corpo."""
+    cands: list[tuple[int, str]] = []
+    for key, bonus in (("media_content", 1), ("media_thumbnail", 0)):
         for m in entry.get(key) or []:
             url = m.get("url")
             if url and (m.get("medium") in (None, "image") or re.search(r"\.(jpe?g|png|webp|gif)", url, re.I)):
-                return url
+                try:
+                    w = int(m.get("width") or 0)
+                except ValueError:
+                    w = 0
+                cands.append((w * 2 + bonus, url))
+    if cands:
+        return _upscale(max(cands)[1])
     for link in entry.get("links") or []:
         if link.get("rel") == "enclosure" and str(link.get("type", "")).startswith("image"):
-            return link.get("href")
+            return _upscale(link.get("href"))
     raw = entry.get("summary", "") or ""
     for c in entry.get("content") or []:
         raw += c.get("value", "")
     m = re.search(r"<img[^>]+src=[\"']([^\"']+)[\"']", raw, re.I)
-    return html.unescape(m.group(1)) if m else None
+    return _upscale(html.unescape(m.group(1))) if m else None
 
 
 def parse_feed(content: bytes | str, feed: FeedCfg, now: dt.datetime | None = None,
@@ -275,7 +290,7 @@ class NewsAggregator:
         feeds = self.feeds_for(categories)
         now = dt.datetime.now(dt.timezone.utc)
         own = session is None
-        session = session or aiohttp.ClientSession()
+        session = session or web_session()
         sem = asyncio.Semaphore(max(1, self.cfg.concurrency))
         seen_links: set[str] = set()
         seen_titles: set[str] = set()

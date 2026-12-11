@@ -33,7 +33,7 @@ export class Briefing {
       el.className = "gwin queued" + (it.image ? "" : " noimg"); el.dataset.link = it.link || ""; el.dataset.id = it.id;
       el.title = "Clique para ouvir de novo"; el.style.setProperty("--d", `${i * 40}ms`);
       const pub = fmtDate(it.published);
-      const img = it.image ? `<div class="gw-img" style="background-image:url('${esc(it.image)}')"></div>` : `<div class="gw-img none"><span>${esc((it.category_label || "").slice(0, 2))}</span></div>`;
+      const img = it.image ? `<div class="gw-img" style="background-image:url('${esc(it.image)}')"></div>` : `<div class="gw-img none"></div>`;
       el.innerHTML = `<span class="gw-corner tl"></span><span class="gw-corner br"></span><span class="gw-sheen"></span>
         <div class="gw-num">${String(i + 1).padStart(2, "0")}</div>
         ${img}
@@ -115,7 +115,7 @@ export class Briefing {
       Object.assign(probe.style, { position: "absolute", visibility: "hidden", width: `${Math.round(w)}px`, height: "auto", flex: "none" });
       el.append(probe);
       const need = probe.scrollHeight + 6; probe.remove();
-      const imgH = el.classList.contains("noimg") ? 96 : Math.round(h * 0.44);
+      const imgH = el.classList.contains("noimg") ? 0 : Math.round(h * 0.44);
       img.style.height = `${imgH}px`;
       const fit = Math.min(h, imgH + need);
       y += (h - fit) / 2; h = fit;

@@ -78,6 +78,16 @@
 - Leitura de notícias: datas (`11/12/2026` → "11 de dezembro de 2026"; `até 15/12` só com contexto de data),
   `US$`/`€`, escalas `mi`/`bi`/`tri`, sinal `+`, URLs lidas pelo domínio; frase "economia" adicionada à bancada
   de voz (RTF 0,23, pico −1,4 dBFS, sem clipping). 100 testes; E2E com Kokoro real sem erros.
-- Documentação: README profissional com capturas (`docs/img/`), arquitetura atualizada, stack com licenças,
+- Documentação: README profissional com capturas (`medias/`), arquitetura atualizada, stack com licenças,
   `docs/VOZ.md` com medições e caminho para voz própria, pesquisa atualizada com fontes.
+- **Notícias reais e mídias:** `scripts/news_live_test.py` (coleta real, valida cada imagem, narra o briefing,
+  captura telas em `medias/` com Playwright e grava relatório); cartões sem véu/fundo colorido — foto original e
+  manchete; sem foto, o cartão é só texto; miniaturas da BBC pedidas em 976 px; maior imagem do feed escolhida;
+  `referrer` desligado para fotos de CDNs com bloqueio de hotlink. Acesso à internet com `trust_env` (proxy do
+  sistema) em `sexta/net.py`. Pasta `medias/` com capturas reais.
+- **Correções achadas nas capturas:** "como está o sistema" não era entendido (rota ampliada); cancelar uma
+  confirmação pendente gerava `UnboundLocalError` (agora nega por padrão); encerrar o app com turno em andamento
+  gravava em banco já fechado (turno é encerrado antes). 103 testes.
+- Ambiente de nuvem sem acesso aos sites de notícias (bloqueio de rede): teste ao vivo validado com feed local,
+  execução real fica para o PC do usuário.
 

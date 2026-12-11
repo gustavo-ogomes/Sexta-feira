@@ -49,7 +49,8 @@ antecipada e pausas naturais; bancada `scripts/voice_check.py`; estudo com saíd
 
 ## Próximas tarefas
 1. **Próxima tarefa exata:** no Windows, rodar `scripts\install_windows.bat` → `python scripts\doctor.py` → corrigir
-   cada falha apontada → `python -m sexta` e percorrer o checklist de `HANDOFF_CODEX.md` §10.
+   cada falha apontada → `python scripts\news_live_test.py` (notícias reais + capturas em `medias/`) →
+   `python -m sexta` e percorrer o checklist de `HANDOFF_CODEX.md` §10.
 2. No Windows: abrir `data/cerebro` no Obsidian; com Ollama ativo, "estude sobre organização de estudos" e conferir habilidade, anúncio e mapa (ver `docs/CEREBRO.md`).
 3. Decisão do usuário: nome definitivo; depois, treinar voz própria.
 4. Validar barge-in com fone e a fala antecipada com Ollama real; PyInstaller.
