@@ -26,4 +26,5 @@
 - Lembretes/temporizadores persistentes no SQLite com aviso falado; previsão do tempo via Open-Meteo (gratuito, sem
   chave); leitura de PDF (pypdf, opcional), DOCX e ODT (só texto, nunca macros; proteção contra zip bomb).
 - Correção: roteador offline confundia "lembre-me às 15:30" com memória.
-- 51 testes automatizados passando.
+- Barge-in opcional: durante a fala escuta só a palavra de ativação (desligado se o texto contém o próprio nome).
+- 52 testes automatizados passando.

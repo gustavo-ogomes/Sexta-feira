@@ -46,8 +46,8 @@ Ver tabela completa em `docs/05_TESTES_E_LIMITACOES.md` (✅ testado aqui / 🟡
 - Nada foi executado em Windows real: janela pywebview, bandeja, atalho, SAPI, Win32 (abrir/fechar apps, mídia),
   microfone, Vosk/Whisper, Spotify e feeds reais estão implementados mas **não validados**.
 - Sem Ollama real: o protocolo foi testado contra um servidor falso.
-- Barge-in (interromper a fala por voz) não implementado (a fala já é sintetizada frase a frase e o botão/atalho Parar
-  interrompe na hora).
+- Barge-in implementado como opção (`[activation] barge_in = true`), desligado por padrão: sem cancelamento de eco, o
+  alto-falante pode atrapalhar; validar com fone de ouvido. Fala sintetizada frase a frase; botão/atalho Parar interrompe na hora.
 - Previsão do tempo (Open-Meteo) e lembretes testados só com dados locais/sem rede externa.
 - Sem empacotamento (PyInstaller) e sem instalador.
 

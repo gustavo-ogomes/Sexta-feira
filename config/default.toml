@@ -19,6 +19,7 @@ min_confidence = 0.6
 cooldown_seconds = 2.0
 hotkey = "ctrl+alt+space"
 follow_up_seconds = 8.0         # após responder, continua escutando por N s sem wake word
+barge_in = false                # true: dizer o nome durante a fala a interrompe (melhor com fone de ouvido)
 vosk_model = "data/models/vosk-model-small-pt-0.3"
 openwakeword_model = ""         # caminho para .onnx treinado com o nome definitivo
 

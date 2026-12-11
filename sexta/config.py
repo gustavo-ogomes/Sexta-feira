@@ -33,6 +33,7 @@ class ActivationCfg(_M):
     cooldown_seconds: float = 2.0
     hotkey: str = "ctrl+alt+space"
     follow_up_seconds: float = 8.0
+    barge_in: bool = False
     vosk_model: str = "data/models/vosk-model-small-pt-0.3"
     openwakeword_model: str = ""
 

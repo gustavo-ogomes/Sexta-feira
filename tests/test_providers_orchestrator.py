@@ -115,3 +115,33 @@ async def test_activation_flow(settings):
         assert any(t == "stopped" for t, _ in events)
     finally:
         await app.shutdown()
+
+
+async def test_barge_in_keeps_wake_listening(settings):
+    settings.llm.chain = ["offline"]
+    settings.activation.barge_in = True
+    app = SextaApp(settings, Options(voice=False, prefetch=False, telemetry=False))
+    await app.start()
+
+    class FakeVoice:
+        enabled = True
+        mode = "idle"
+        wake = None
+
+        def stop(self):
+            pass
+
+        def listen_wake(self):
+            self.mode = "wake"
+
+    try:
+        o = app.orch
+        o.voice = FakeVoice()
+        o._arm()
+        await o.say("Pois não, senhor.")
+        assert o.voice.mode == "wake"
+        o.voice.mode = "x"
+        await o.say("Hoje é sexta-feira, senhor.")      # o próprio nome no texto: não escuta (evita auto-interrupção)
+        assert o.voice.mode == "idle"
+    finally:
+        await app.shutdown()

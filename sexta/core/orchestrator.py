@@ -87,6 +87,8 @@ class Orchestrator:
             log.info("Ignorando '%s': a primeira ativação exige a frase completa.", phrase)
             self.voice and self.voice.listen_wake()
             return
+        if self.speaker.speaking:
+            self.speaker.stop()               # barge-in: cala na hora; activate() cancela o resto
         asyncio.get_running_loop().create_task(self.activate(source="voice", phrase=phrase))
 
     async def activate(self, source: str = "voice", phrase: str = "") -> None:
@@ -107,7 +109,8 @@ class Orchestrator:
             text, offer = self.persona.wake_ack(), False
         self.pending_offer = "news" if offer else None
         self._touch()
-        await self.say(text, kind="greeting")
+        if not await self.say(text, kind="greeting"):
+            return                            # interrompida (barge-in/parar): quem interrompeu assume
         await self.listen()
 
     async def listen(self) -> None:
@@ -238,7 +241,13 @@ class Orchestrator:
         if show:
             await self.bus.publish("assistant.message", {"text": text, "kind": kind})
         if self.voice and self.voice.enabled:
-            self.voice.mode = "idle"          # não escuta a própria voz
+            # Barge-in (opcional): durante a fala, continua ouvindo só a palavra de ativação para poder ser interrompida.
+            # Desligado se o próprio texto contém o nome (evita que a assistente se interrompa pelo alto-falante).
+            name = normalize_phrase(self.settings.activation.short_phrase)
+            if self.settings.activation.barge_in and self.armed and name not in normalize_phrase(text):
+                self.voice.listen_wake()
+            else:
+                self.voice.mode = "idle"      # não escuta a própria voz
         await self.set_state(S.SPEAKING)
         return await self.speaker.say(text)
 
