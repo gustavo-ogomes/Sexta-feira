@@ -4,6 +4,7 @@ import { Link } from "./ws.js";
 import { NewsBoard } from "./news.js";
 import { BrainMap } from "./brain.js";
 import { Briefing, Toasts } from "./briefing.js";
+import { Sfx } from "./sfx.js";
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -268,6 +269,8 @@ $("#set-speech").onchange = (e) => link.send("ui.setting", { key: "speech", valu
 $("#sys-save").onclick = () => link.send("ui.setting", { key: "speech", value: $("#set-speech").checked, persist: true });
 $("#set-theme").onchange = (e) => applyTheme(e.target.value);
 $("#set-lowfx").checked = document.body.classList.contains("lowfx");
+$("#set-sfx").checked = localStorage.getItem("sexta.sfx") !== "0";
+$("#set-sfx").onchange = (e) => { sfx.set(e.target.checked); if (e.target.checked) sfx.play("confirm"); };
 $("#set-lowfx").onchange = (e) => { document.body.classList.toggle("lowfx", e.target.checked); localStorage.setItem("sexta.lowfx", e.target.checked ? "1" : "0"); };
 $("#set-barge").onchange = (e) => link.send("ui.setting", { key: "barge_in", value: e.target.checked });
 link.on("status", (d) => {
@@ -348,7 +351,14 @@ link.on("hello.ok", (d) => {
   (d.pending || []).forEach(showConfirm);
   if (!$("#messages").children.length) addMsg("system", d.voice.mic ? "Pronta. Use a palavra de ativação, o atalho ou digite abaixo." : "Pronta. Digite um comando abaixo — o microfone não está disponível.");
 });
-link.on("state.changed", (d) => setState(d.state, d.detail));
+const sfx = new Sfx();
+link.on("state.changed", (d) => {
+  const prev = ui.state;
+  if (d.state === "listening" && prev !== "listening") sfx.play("wake");
+  else if (prev === "listening" && d.state === "processing") sfx.play("heard");
+  else if (d.state === "error" && prev !== "error") sfx.play("error");
+  setState(d.state, d.detail);
+});
 link.on("brain.provider", renderProvider);
 link.on("brain.error", (d) => logActivity("be" + Date.now(), `Provedor ${d.provider} falhou: ${d.error}`, "fail"));
 link.on("voice.status", renderVoice);
@@ -501,6 +511,11 @@ link.on("learning.finished", (d) => {
 // ------------------------------------------------------------------ notificações flutuantes
 const toasts = new Toasts($("#toasts"));
 window.__toasts = toasts;
+link.on("learning.skill", () => sfx.play("learn"));
+link.on("news.focus", () => sfx.play("focus"));
+link.on("confirm.request", () => sfx.play("alert"));
+link.on("confirm.resolved", (d) => { if (d.approved) sfx.play("confirm"); });
+link.on("reminder.due", () => sfx.play("alert"));
 link.on("learning.skill", (d) => toasts.show({ title: d.new ? "Nova habilidade" : "Habilidade atualizada", text: d.nome, kind: "gold", icon: "⌬", ttl: 9000, onClick: () => openBrain([d.id]) }));
 link.on("learning.started", (d) => toasts.show({ title: "Estudando", text: (d.topics || []).join(" · "), icon: "◎", ttl: 5000 }));
 link.on("reminder.due", (d) => toasts.show({ title: "Lembrete", text: d.text, kind: "warn", icon: "⏰", ttl: 15000 }));
