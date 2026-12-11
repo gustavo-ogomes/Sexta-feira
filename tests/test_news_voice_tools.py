@@ -143,3 +143,33 @@ async def test_speaker_falls_back_on_failure(settings, bus):
     bus.subscribe("*", lambda t, d: events.append(t))
     assert await sp.say("olá")
     assert sp.provider.name == "tone" and "speech.error" in events and "speech.start" in events
+
+
+async def test_speaker_streams_sentences_and_stops(settings, bus):
+    import asyncio as _a
+    from sexta.tts.providers import TTSProvider
+    from sexta.tts.speaker import Speaker
+
+    said = []
+
+    class Tone(TTSProvider):
+        name = "tone"
+
+        def synthesize(self, text):
+            said.append(text)
+            return (np.sin(np.arange(4410) / 3) * 0.3).astype(np.float32), 22050
+
+    sp = Speaker(settings, bus)
+    sp.chain = [Tone()]
+    sp.provider = sp.chain[0]
+    sp.sink = "ui"
+    starts = []
+    bus.subscribe("speech.start", lambda t, d: starts.append(d["text"]))
+    text = "Primeira frase bem completa para começar. " + " ".join(f"Frase número {i} da resposta longa." for i in range(12))
+    assert await sp.say(text)
+    assert len(starts) >= 2 and " ".join(starts) == text
+    starts.clear()
+    task = _a.ensure_future(sp.say(text))
+    await _a.sleep(0.1)
+    sp.stop()
+    assert await task is False and len(starts) == 1

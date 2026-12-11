@@ -5,3 +5,4 @@ kokoro-onnx>=0.4      # MIT; modelo Apache-2.0
 openwakeword>=0.6
 # Extração de texto de páginas com melhor qualidade
 trafilatura>=1.8
+pypdf>=5.0          # BSD-3-Clause — leitura de texto de PDFs (read_file)

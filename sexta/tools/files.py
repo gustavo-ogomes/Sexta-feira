@@ -141,18 +141,62 @@ class PathArgs(Args):
     path: str = Field(..., min_length=1, max_length=500)
 
 
+DOC_EXT = {".pdf", ".docx", ".odt"}
+
+
+def _extract_doc(p: Path, limit: int) -> str:
+    """Extrai apenas texto (nunca executa macros/scripts). DOCX/ODT via zipfile+XML; PDF via pypdf (opcional)."""
+    ext = p.suffix.lower()
+    if ext == ".pdf":
+        from pypdf import PdfReader
+        out: list[str] = []
+        size = 0
+        for page in PdfReader(str(p)).pages[:200]:
+            t = page.extract_text() or ""
+            out.append(t)
+            size += len(t)
+            if size >= limit:
+                break
+        return "\n".join(out)[:limit]
+    import re as _re
+    import zipfile
+    member = "word/document.xml" if ext == ".docx" else "content.xml"
+    with zipfile.ZipFile(p) as z:
+        info = z.getinfo(member)
+        if info.file_size > 50 * 1024 * 1024:  # proteção contra "zip bomb"
+            raise ValueError("documento grande demais")
+        xml = z.read(member).decode("utf-8", errors="replace")
+    xml = _re.sub(r"</w:p>|</text:p>|</text:h>|<w:br[^>]*/>|<w:tab[^>]*/>", "\n", xml)
+    text = _re.sub(r"<[^>]+>", "", xml)
+    import html as _html
+    text = _html.unescape(text)
+    return _re.sub(r"\n{3,}", "\n\n", text).strip()[:limit]
+
+
 class ReadFile(Tool):
     name = "read_file"
-    description = "Lê o conteúdo de um arquivo de texto dentro das pastas permitidas (limite de tamanho)."
+    description = "Lê o texto de um arquivo (txt, md, csv, código, PDF, DOCX, ODT) dentro das pastas permitidas (limite de tamanho)."
     Args = PathArgs
 
     async def run(self, args: PathArgs, ctx: ToolContext) -> ToolResult:
         p = _guard(ctx).check(args.path)
         if not p.is_file():
             return ToolResult(False, "Arquivo não encontrado.")
-        if p.suffix.lower() not in TEXT_EXT:
-            return ToolResult(False, f"Ainda não sei ler arquivos {p.suffix or 'sem extensão'} (apenas texto).")
         limit = ctx.settings.security.max_read_bytes
+        ext = p.suffix.lower()
+        if ext in DOC_EXT:
+            try:
+                text = await asyncio.to_thread(_extract_doc, p, limit)
+            except ImportError:
+                return ToolResult(False, "Para ler PDF instale o pacote opcional 'pypdf' (requirements-optional.txt).")
+            except Exception as e:  # noqa: BLE001 - arquivo corrompido/protegido
+                return ToolResult(False, f"Não consegui extrair o texto de {p.name}: {type(e).__name__}.")
+            if not text.strip():
+                return ToolResult(False, f"{p.name} não tem texto extraível (talvez seja digitalizado).")
+            return ToolResult(True, f"Conteúdo de {p.name}" + (" (truncado)" if len(text) >= limit else ""),
+                              {"path": str(p), "content": text[:limit]}, untrusted=True)
+        if ext not in TEXT_EXT:
+            return ToolResult(False, f"Ainda não sei ler arquivos {p.suffix or 'sem extensão'} (texto, PDF, DOCX, ODT).")
         raw = await asyncio.to_thread(lambda: p.open("rb").read(limit + 1))
         text = raw[:limit].decode("utf-8", errors="replace")
         return ToolResult(True, f"Conteúdo de {p.name}" + (" (truncado)" if len(raw) > limit else ""),

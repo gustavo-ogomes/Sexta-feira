@@ -7,6 +7,7 @@ Saída de áudio:
 from __future__ import annotations
 
 import asyncio
+import re
 import base64
 import io
 import logging
@@ -21,6 +22,23 @@ from .fx import apply_fx, envelope
 from .providers import NullTTS, TTSProvider, provider_chain
 
 log = logging.getLogger(__name__)
+
+
+_SENT_RE = re.compile(r"(?<=[.!?…;:])\s+")
+
+
+def split_sentences(text: str, target: int = 180) -> list[str]:
+    """Primeiro trecho = primeira frase (curto, para começar a falar logo); os demais agrupados até ~target."""
+    out: list[str] = []
+    for p in (p.strip() for p in _SENT_RE.split(text)):
+        if not p:
+            continue
+        first_short = len(out) == 1 and len(out[0]) < 40
+        if out and (first_short or (len(out) > 1 and len(out[-1]) + len(p) < target)):
+            out[-1] += " " + p
+        else:
+            out.append(p)
+    return out or [text]
 
 
 def to_wav_bytes(audio: np.ndarray, sr: int) -> bytes:
@@ -69,8 +87,30 @@ class Speaker:
             except Exception:  # noqa: BLE001
                 pass
 
+    async def _synth(self, text: str):
+        """Sintetiza com a cadeia de provedores; retorna (audio_fx, sr) ou None (sem voz disponível)."""
+        while True:
+            try:
+                raw, sr = await asyncio.to_thread(self.provider.synthesize, text)
+                break
+            except Exception as e:  # noqa: BLE001 — troca para o próximo provedor da cadeia
+                log.exception("Falha na síntese de voz (%s)", self.provider.name)
+                await self.bus.publish("speech.error", {"provider": self.provider.name, "error": str(e)})
+                idx = self.chain.index(self.provider) if self.provider in self.chain else -1
+                if idx < 0 or idx + 1 >= len(self.chain):
+                    return None
+                self.provider = self.chain[idx + 1]
+                await self.bus.publish("voice.tts", self.status())
+                if not self.enabled:
+                    return None
+        if raw.size == 0:
+            return np.zeros(0, dtype=np.float32), sr
+        audio = await asyncio.to_thread(apply_fx, raw, sr, self.settings.tts.fx, self.settings.tts.volume)
+        return audio, sr
+
     async def say(self, text: str) -> bool:
-        """Fala o texto. Retorna False se foi interrompida."""
+        """Fala o texto frase a frase: sintetiza o próximo trecho enquanto o atual toca (menor latência).
+        Retorna False se foi interrompida."""
         text = text.strip()
         if not text:
             return True
@@ -79,33 +119,30 @@ class Speaker:
             if not self.enabled:
                 await self.bus.publish("speech.text", {"text": text})
                 return True
-            while True:
-                try:
-                    raw, sr = await asyncio.to_thread(self.provider.synthesize, text)
-                    break
-                except Exception as e:  # noqa: BLE001 — troca para o próximo provedor da cadeia
-                    log.exception("Falha na síntese de voz (%s)", self.provider.name)
-                    await self.bus.publish("speech.error", {"provider": self.provider.name, "error": str(e)})
-                    idx = self.chain.index(self.provider) if self.provider in self.chain else -1
-                    if idx < 0 or idx + 1 >= len(self.chain):
-                        await self.bus.publish("speech.text", {"text": text})
-                        return True
-                    self.provider = self.chain[idx + 1]
-                    await self.bus.publish("voice.tts", self.status())
-                    if not self.enabled:
-                        await self.bus.publish("speech.text", {"text": text})
-                        return True
-            if self._stop.is_set() or raw.size == 0:
-                return not self._stop.is_set()
-            audio = await asyncio.to_thread(apply_fx, raw, sr, self.settings.tts.fx, self.settings.tts.volume)
-            env = envelope(audio, sr, 30)
-            duration = len(audio) / sr
+            chunks = split_sentences(text)
+            nxt = asyncio.ensure_future(self._synth(chunks[0]))
             self.speaking = True
             try:
-                if self.sink == "local":
-                    return await self._play_local(audio, sr, env, duration, text)
-                return await self._play_ui(audio, sr, env, duration, text)
+                for i, chunk in enumerate(chunks):
+                    res = await nxt
+                    nxt = asyncio.ensure_future(self._synth(chunks[i + 1])) if i + 1 < len(chunks) else None
+                    if res is None:  # nenhuma voz funcionou: mostra o restante como texto
+                        await self.bus.publish("speech.text", {"text": " ".join(chunks[i:])})
+                        return True
+                    if self._stop.is_set():
+                        return False
+                    audio, sr = res
+                    if audio.size == 0:
+                        continue
+                    env = envelope(audio, sr, 30)
+                    duration = len(audio) / sr
+                    play = self._play_local if self.sink == "local" else self._play_ui
+                    if not await play(audio, sr, env, duration, chunk):
+                        return False
+                return True
             finally:
+                if nxt is not None and not nxt.done():
+                    nxt.cancel()
                 self.speaking = False
                 await self.bus.publish("speech.end", {})
                 await self.bus.publish("audio.level", {"source": "tts", "level": 0.0})

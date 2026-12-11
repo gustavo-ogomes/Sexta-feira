@@ -51,3 +51,19 @@ async def test_weather_requires_city(settings, memory, bus):
     ctx = ToolContext(settings=settings, bus=bus, memory=memory)
     r = await Weather().run(WeatherArgs(), ctx)
     assert not r.ok and "cidade" in r.message.lower()
+
+
+async def test_read_docx_and_odt(settings, memory, bus, tmp_path):
+    import zipfile
+    from sexta.security.paths import PathGuard
+    from sexta.tools.files import PathArgs, ReadFile
+    home = tmp_path / "home"
+    with zipfile.ZipFile(home / "a.docx", "w") as z:
+        z.writestr("word/document.xml", "<w:document><w:body><w:p><w:r><w:t>Olá &amp; mundo</w:t></w:r></w:p><w:p><w:t>linha 2</w:t></w:p></w:body></w:document>")
+    with zipfile.ZipFile(home / "b.odt", "w") as z:
+        z.writestr("content.xml", "<office:document-content><text:p>Relatório</text:p></office:document-content>")
+    ctx = ToolContext(settings=settings, bus=bus, memory=memory, services={"paths": PathGuard(settings.security.allowed_roots)})
+    r = await ReadFile().run(PathArgs(path=str(home / "a.docx")), ctx)
+    assert r.ok and r.untrusted and "Olá & mundo\nlinha 2" in r.data["content"]
+    r = await ReadFile().run(PathArgs(path=str(home / "b.odt")), ctx)
+    assert r.ok and "Relatório" in r.data["content"]
