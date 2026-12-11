@@ -72,7 +72,7 @@ class Wikipedia(Tool):
         return ToolResult(True, page["title"], page, display={"kind": "wiki", **page}, untrusted=True)
 
 
-NewsCategory = Literal["internacional", "nacional", "tecnologia", "ia", "ciencia", "economia", "entretenimento"]
+NewsCategory = Literal["internacional", "nacional", "tecnologia", "ia", "ciencia", "economia", "mercado", "entretenimento"]
 
 
 class NewsArgs(Args):
@@ -91,6 +91,8 @@ class GetNews(Tool):
         agg = ctx.services["news"]
         if args.show_dashboard:
             await ctx.bus.publish("ui.layout", {"mode": "news", "categories": args.categories})
+        if args.categories and ctx.services.get("profile"):
+            ctx.services["profile"].record(*args.categories)
         items = await agg.collect(args.categories or None, emit=args.show_dashboard)
         if not items:
             errs = len(agg.errors)
@@ -119,6 +121,8 @@ class PresentNews(Tool):
         if ctx.turn is None:
             return ToolResult(False, "Apresentação indisponível fora de uma conversa.")
         ctx.turn.followup["present_news"] = {"categories": args.categories, "count": args.count}
+        if args.categories and ctx.services.get("profile"):
+            ctx.services["profile"].record(*args.categories)
         return ToolResult(True, "Apresentação das notícias preparada; ela começa logo após esta resposta. "
                                 "Responda apenas com uma frase curta de introdução, sem listar notícias.")
 

@@ -175,6 +175,34 @@ class LoggingCfg(_M):
     dir: str = "data/logs"
 
 
+class ProfileCfg(_M):
+    """Perfil de uso: a Sexta se adapta a cada pessoa (papel, temas, fontes preferidas)."""
+    role: str = "assistente pessoal"
+    focus: str = ""                         # frase livre: "trabalho com tecnologia e IA e acompanho a bolsa"
+    interests: list[str] = Field(default_factory=list)          # palavras-chave que importam (ex.: "Nvidia", "Selic")
+    focus_categories: list[str] = Field(default_factory=list)   # categorias de notícias priorizadas
+    trusted_sources: list[str] = Field(default_factory=list)    # fontes que recebem prioridade
+    adapt: bool = True                      # aprende com o uso quais temas/ativos o usuário mais pede
+
+
+class MarketCfg(_M):
+    enabled: bool = True
+    watchlist: list[str] = Field(default_factory=lambda: ["^BVSP", "USDBRL=X", "PETR4", "VALE3", "ITUB4", "^GSPC",
+                                                          "^IXIC", "NVDA", "MSFT", "BTC-USD"])
+    alert_move_pct: float = 3.0             # avisa quando um ativo da lista se move mais que isso no dia
+    cache_seconds: int = 60
+
+
+class RadarCfg(_M):
+    """Monitoramento contínuo dos temas do perfil (notícias + mercado), com avisos na tela."""
+    enabled: bool = True
+    poll_minutes: float = 20
+    min_score: float = 0.55
+    max_alerts_per_cycle: int = 2
+    speak_alerts: bool = False              # true: fala o aviso se a assistente estiver ociosa e acordada
+    quiet_hours: str = "23:00-07:00"        # sem avisos nesse intervalo (o radar continua coletando)
+
+
 class Settings(_M):
     assistant: AssistantCfg = Field(default_factory=AssistantCfg)
     activation: ActivationCfg = Field(default_factory=ActivationCfg)
@@ -188,6 +216,9 @@ class Settings(_M):
     spotify: SpotifyCfg = Field(default_factory=SpotifyCfg)
     security: SecurityCfg = Field(default_factory=SecurityCfg)
     obsidian: ObsidianCfg = Field(default_factory=ObsidianCfg)
+    profile: ProfileCfg = Field(default_factory=ProfileCfg)
+    market: MarketCfg = Field(default_factory=MarketCfg)
+    radar: RadarCfg = Field(default_factory=RadarCfg)
     learning: LearningCfg = Field(default_factory=LearningCfg)
     ui: UICfg = Field(default_factory=UICfg)
     logging: LoggingCfg = Field(default_factory=LoggingCfg)

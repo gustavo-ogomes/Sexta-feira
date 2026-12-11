@@ -33,7 +33,7 @@ UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) SextaFeira/0.1 (assistente pesso
 CATEGORY_LABELS = {
     "internacional": "Internacional", "nacional": "Nacional", "tecnologia": "Tecnologia",
     "ia": "Inteligência Artificial", "ciencia": "Ciência", "economia": "Economia",
-    "entretenimento": "Entretenimento", "geral": "Geral",
+    "entretenimento": "Entretenimento", "geral": "Geral", "mercado": "Mercado", "financas": "Finanças",
 }
 
 MONTHS = {"janeiro": 1, "fevereiro": 2, "marco": 3, "março": 3, "abril": 4, "maio": 5, "junho": 6, "julho": 7,
@@ -210,6 +210,8 @@ class NewsAggregator:
         self.last_result: list[NewsItem] = []
         self.last_fetch: float = 0.0
         self.errors: dict[str, str] = {}
+        # Afinidade com o perfil do usuário (0..1); definida pelo app a partir de [profile]. Reordena o ranking.
+        self.affinity: Any = None
 
     def feeds_for(self, categories: list[str] | None) -> list[FeedCfg]:
         if not categories:
@@ -285,8 +287,18 @@ class NewsAggregator:
             out.append(best)
         return sorted(out, key=lambda i: (-i.relevance, i.age_hours if i.age_hours is not None else 999))
 
+    def personalize(self, items: list[NewsItem]) -> list[NewsItem]:
+        if not self.affinity:
+            return items
+        for i in items:
+            a = float(self.affinity(i) or 0)
+            if a:
+                i.extra["afinidade"] = round(a, 2)
+                i.relevance = round(min(1.0, i.relevance + 0.3 * a), 2)
+        return sorted(items, key=lambda i: (-i.relevance, i.age_hours if i.age_hours is not None else 999))
+
     async def collect(self, categories: list[str] | None = None, *, emit: bool = True,
-                      session: aiohttp.ClientSession | None = None) -> list[NewsItem]:
+                      session: aiohttp.ClientSession | None = None, store: bool = True) -> list[NewsItem]:
         feeds = self.feeds_for(categories)
         now = dt.datetime.now(dt.timezone.utc)
         own = session is None
@@ -318,7 +330,7 @@ class NewsAggregator:
                         await self.bus.publish("news.item", it.public())
 
             await asyncio.gather(*(one(f) for f in feeds))
-            ranked = self.rank(collected)[: self.cfg.max_items]
+            ranked = self.personalize(self.rank(collected))[: self.cfg.max_items]
             if self.cfg.fetch_images:
                 missing = [i for i in ranked[:18] if not i.image and "news.google.com" not in i.link]
 
@@ -332,8 +344,9 @@ class NewsAggregator:
         finally:
             if own:
                 await session.close()
-        self.last_result = ranked
-        self.last_fetch = time.time()
+        if store:
+            self.last_result = ranked
+            self.last_fetch = time.time()
         if emit:
             await self.bus.publish("news.done", {"items": [i.public() for i in ranked], "errors": self.errors,
                                                  "fetched_at": dt.datetime.now().astimezone().isoformat()})

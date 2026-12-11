@@ -83,6 +83,17 @@ export class CoreScene {
       { tx: -0.7, tz: 1.05, r: 1.42, speed: -0.35, beads: 1 },
       { tx: 0.25, tz: -1.3, r: 1.24, speed: 0.8, beads: 3 },
     ];
+    // Coroa de anéis concêntricos (estilo próprio): cada um gira no seu ritmo e sentido, com padrão distinto.
+    // kind: seg = segmentos · dash = tracejado · ticks = régua · twin = linha dupla · blocks = blocos de dados ·
+    //       breathe = arco que cresce/encolhe · beads = nós que orbitam
+    const RINGS = [
+      [1.36, "ticks", 0.05, 72, 0.22], [1.44, "seg", -0.16, 12, 0.5], [1.58, "breathe", 0.3, 3, 0.65],
+      [1.64, "dash", -0.07, 0, 0.28], [1.95, "blocks", 0.11, 36, 0.32], [2.02, "twin", -0.04, 0, 0.2],
+      [2.24, "seg", 0.09, 7, 0.55], [2.32, "beads", -0.22, 4, 0.8], [2.42, "ticks", -0.03, 120, 0.16],
+      [2.55, "breathe", -0.18, 2, 0.5], [2.68, "dash", 0.05, 0, 0.18], [2.8, "seg", -0.06, 24, 0.3],
+      [2.94, "blocks", 0.04, 60, 0.2], [3.08, "twin", 0.02, 0, 0.12],
+    ];
+    this.rings = RINGS.map(([r, kind, speed, n, a], i) => ({ r, kind, speed, n, a, rot: i * 0.7, seed: i * 1.37 }));
     this.sprite = null; this.spriteKey = "";
     this.resize();
     addEventListener("resize", () => this.resize());
@@ -158,6 +169,69 @@ export class CoreScene {
       this.sprite = s; this.spriteKey = key;
     }
     return this.sprite;
+  }
+
+  drawRings(g, R, col, ease, energy, t) {
+    const maxR = Math.min(this.w, this.h) * 0.5 / Math.max(0.6, this.pos.scale);
+    const lite = document.body.classList.contains("lowfx");
+    for (const rg of this.rings) {
+      if (lite && (rg.kind === "ticks" || rg.kind === "blocks" || rg.kind === "twin")) continue;
+      const r = R * rg.r;
+      if (r > maxR * 0.98 * this.pos.scale + R) continue;
+      const k = (rg.r - 1.3) / 1.8, rev = Math.min(1, Math.max(0, ease * 1.6 - k * 0.6));   // revela de dentro p/ fora
+      if (rev <= 0) continue;
+      const a = rg.a * rev * (0.75 + 0.35 * energy) * (0.85 + 0.15 * Math.sin(t * 0.9 + rg.seed));
+      g.save(); g.rotate(rg.rot);
+      g.strokeStyle = rgba(col, a); g.fillStyle = rgba(col, a);
+      if (rg.kind === "ticks") {
+        g.lineWidth = 1;
+        for (let i = 0; i < rg.n * rev; i++) {
+          const an = (i / rg.n) * TAU, len = i % 6 === 0 ? 7 : 3;
+          g.beginPath(); g.moveTo(Math.cos(an) * r, Math.sin(an) * r); g.lineTo(Math.cos(an) * (r + len), Math.sin(an) * (r + len)); g.stroke();
+        }
+      } else if (rg.kind === "seg") {
+        g.lineWidth = 1.6;
+        const gap = Math.min(0.25, TAU / rg.n * 0.3);
+        for (let i = 0; i < rg.n; i++) {
+          if ((i + Math.floor(rg.seed)) % 5 === 3) continue;
+          const st = (i / rg.n) * TAU;
+          g.beginPath(); g.arc(0, 0, r, st, st + (TAU / rg.n - gap) * rev); g.stroke();
+        }
+      } else if (rg.kind === "dash") {
+        g.lineWidth = 1; g.setLineDash([2, 5, 14, 5]);
+        g.beginPath(); g.arc(0, 0, r, 0, TAU * rev); g.stroke(); g.setLineDash([]);
+      } else if (rg.kind === "twin") {
+        g.lineWidth = 0.8;
+        for (const d of [0, 4]) { g.beginPath(); g.arc(0, 0, r + d, 0.3, 0.3 + (TAU - 0.9) * rev); g.stroke(); }
+      } else if (rg.kind === "blocks") {
+        for (let i = 0; i < rg.n; i++) {
+          const on = Math.sin(i * 12.9898 + rg.seed + Math.floor(t * 1.5 + i * 0.13)) > 0.1;
+          if (!on) continue;
+          const st = (i / rg.n) * TAU;
+          g.lineWidth = 3.2; g.beginPath(); g.arc(0, 0, r, st, st + TAU / rg.n * 0.55); g.stroke();
+        }
+      } else if (rg.kind === "breathe") {
+        g.lineWidth = 2.4;
+        for (let i = 0; i < rg.n; i++) {
+          const st = (i / rg.n) * TAU, span = (TAU / rg.n) * (0.25 + 0.35 * (0.5 + 0.5 * Math.sin(t * 0.7 + i * 2 + rg.seed)));
+          g.beginPath(); g.arc(0, 0, r, st, st + span * rev); g.stroke();
+          g.lineWidth = 1;
+          g.beginPath(); g.moveTo(Math.cos(st) * (r - 5), Math.sin(st) * (r - 5)); g.lineTo(Math.cos(st) * (r + 5), Math.sin(st) * (r + 5)); g.stroke();
+          g.lineWidth = 2.4;
+        }
+      } else if (rg.kind === "beads") {
+        g.lineWidth = 0.6; g.strokeStyle = rgba(col, a * 0.35);
+        g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke();
+        for (let i = 0; i < rg.n; i++) {
+          const an = (i / rg.n) * TAU + Math.sin(t * 0.5 + i) * 0.2;
+          g.fillStyle = rgba(col, Math.min(1, a * 1.2));
+          const bx = Math.cos(an) * r, by = Math.sin(an) * r;
+          g.beginPath(); g.arc(bx, by, 2.2, 0, TAU); g.fill();
+          g.fillStyle = rgba(col, a * 0.18); g.beginPath(); g.arc(bx, by, 6, 0, TAU); g.fill();
+        }
+      }
+      g.restore();
+    }
   }
 
   project(pts, out, radius, yaw, pitch, deform) {
@@ -332,6 +406,8 @@ export class CoreScene {
 
     // ---------------------------------------------------------------- anéis de HUD (plano da tela)
     for (let i = 0; i < 5; i++) this.rot[i] += dt * p.speed * motion * [0.08, -0.22, 0.4, -0.12, 0.6][i];
+    for (const rg of this.rings) rg.rot += dt * rg.speed * motion * (0.6 + p.speed * 0.8 + energy * 0.6);
+    this.drawRings(g, R * p.spread, col, ease, energy, t);
 
     // anel de voz: barras radiais pelo nível de áudio
     const N = this.waves.length, base = R * 1.58 * p.spread;

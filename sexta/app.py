@@ -40,6 +40,9 @@ from .tools.system import disks, snapshot
 from .tts.speaker import Speaker
 from .voice import engines
 from .web.search import WebSearch
+from .finance.market import MarketData
+from .profile import UserProfile
+from .radar import Radar
 
 log = logging.getLogger("sexta")
 
@@ -89,7 +92,11 @@ class SextaApp:
             "apps": apps, "paths": PathGuard(s.security.allowed_roots), "web": WebSearch(s.web),
             "news": NewsAggregator(s.news, self.bus), "spotify": SpotifyClient(s), "organize_plans": {},
             "reminders": ReminderScheduler(self.memory, self.bus),
+            "market": MarketData(s.market.cache_seconds), "profile": UserProfile(s.profile, self.memory),
         }
+        self.services["news"].affinity = self.services["profile"].affinity
+        self.services["radar"] = Radar(s, self.bus, self.services["news"], self.services["market"],
+                                       self.services["profile"], self.memory)
         self.services["reminders"].start()
         self._tasks.append(asyncio.create_task(asyncio.to_thread(apps.build)))
         self.agent = Agent(s, self.bus, self.memory, self.registry, build_providers(s), self.services)
@@ -105,6 +112,8 @@ class SextaApp:
         learner.last_interaction = lambda: self.orch.last_interaction
         self.orch.learner = learner
         learner.start()
+        self.services["radar"].speak = self._radar_speak
+        self.services["radar"].start()
         self.server = UIServer(self.bus, s.root / "frontend", s.ui.host, s.ui.port)
         self.server.handler = self.handle_ui
         self.server.on_connect = self.on_connect
@@ -203,6 +212,12 @@ class SextaApp:
         await self.bus.publish("window.mode", {"mode": "show"})
         await self.orch.say(f"Lembrete, {self.persona.title}: {r['text']}.{late}", kind="reminder")
         await self.orch.after_reply("text")
+
+    async def _radar_speak(self, text: str) -> None:
+        """Fala um aviso do radar só se a assistente estiver acordada e ociosa (nunca interrompe)."""
+        if self.state.state in (S.STANDBY, S.BOOTING) or self.orch.busy():
+            return
+        await self.orch.say(text, kind="radar")
 
     async def _on_learned(self, topic: str, d: dict) -> None:
         """Estudo terminou com o usuário presente (ex.: "estude sobre X"): conta na hora e mostra o mapa.
@@ -412,6 +427,9 @@ class SextaApp:
             t.cancel()
         if self.services["reminders"]._task:
             self.services["reminders"]._task.cancel()
+        rt = self.services["radar"]._task
+        if rt:
+            rt.cancel()
         lt = self.services["learner"]._task
         if lt:
             lt.cancel()

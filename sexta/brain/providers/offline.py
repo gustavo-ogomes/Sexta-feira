@@ -13,7 +13,8 @@ from .base import LLMProvider, LLMResponse, Message, ToolCall
 
 CATS = {"internacionais": "internacional", "internacional": "internacional", "mundo": "internacional",
         "nacionais": "nacional", "brasil": "nacional", "tecnologia": "tecnologia", "ia": "ia",
-        "inteligencia artificial": "ia", "ciencia": "ciencia", "economia": "economia", "mercado": "economia",
+        "inteligencia artificial": "ia", "ciencia": "ciencia", "economia": "economia", "mercado": "mercado",
+        "financas": "mercado", "bolsa": "mercado", "investimentos": "mercado", "acoes": "mercado",
         "entretenimento": "entretenimento", "cultura": "entretenimento"}
 
 
@@ -72,6 +73,18 @@ def route(text: str) -> ToolCall | None:
         return ToolCall("disk_usage", {"drive": (m.group(1) or "c").upper()})
     if re.search(r"\b(informacoes do sistema|(status|estado|desempenho) do (sistema|pc|computador)|como (esta|anda|vai) o (sistema|pc|computador|notebook)|uso de (cpu|memoria|disco)|quanto de (memoria|ram|disco))\b", t):
         return ToolCall("system_info", {})
+    if re.search(r"\b(o que (ha|tem) de novo|alguma novidade|novidades do radar|radar)\b", t):
+        return ToolCall("radar_status", {})
+    if re.search(r"\b(como (esta|anda|vai|fechou|abriu) (o mercado|a bolsa|o ibovespa)|panorama do mercado|resumo do mercado|"
+                 r"mercado hoje|bolsa hoje|taxa selic|selic|ipca|inflacao)\b", t):
+        return ToolCall("market_overview", {})
+    if m := re.search(r"\b(cotacao|preco|quanto (?:esta|ta|vale|custa|fechou))\s+(?:atual\s+)?(?:d[oa]s?\s+|de\s+|o\s+|a\s+)?"
+                      r"(?:acao\s+(?:d[ao]\s+)?|acoes\s+(?:d[ao]\s+)?)?(.+?)\??$", t):
+        from ...finance.market import ALIASES, B3_RE
+        syms = [x.strip() for x in re.split(r",|\s+e\s+(?:d[oa]s?\s+)?", m.group(2)) if x.strip()]
+        known = all(x in ALIASES or B3_RE.match(x.upper()) for x in syms)
+        if syms and (known or (m.group(1) == "cotacao" and all(len(x) <= 6 for x in syms))):
+            return ToolCall("market_quote", {"symbols": syms[:8]})
     if re.search(r"\b(conte|conta|apresente|apresenta|leia|le|fale|fala|narre|resuma|resume)\b.*\b(noticias?|manchetes)\b", t):
         cats = sorted({v for k, v in CATS.items() if re.search(rf"\b{k}\b", t)})
         return ToolCall("present_news", {"categories": cats})

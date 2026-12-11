@@ -90,6 +90,9 @@ class Agent:
         sys = system_prompt(self.settings.assistant.name, self.settings.assistant.user_title,
                             dt.datetime.now().astimezone(), mems + prefs, voice=turn.source == "voice")
         sys += self._skills_block(turn)
+        prof = self.services.get("profile")
+        if prof:
+            sys += "\n\nPerfil do usuário (adapte prioridades, exemplos e o nível técnico a ele):\n" + prof.prompt_block()
         history = self.memory.recent_messages(conversation_id, self.settings.memory.recent_messages)
         msgs: list[Message] = [{"role": "system", "content": sys}]
         msgs += [{"role": h["role"], "content": h["content"]} for h in history if h["role"] in ("user", "assistant")]

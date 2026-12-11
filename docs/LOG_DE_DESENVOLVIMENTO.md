@@ -90,4 +90,8 @@
   gravava em banco já fechado (turno é encerrado antes). 103 testes.
 - Ambiente de nuvem sem acesso aos sites de notícias (bloqueio de rede): teste ao vivo validado com feed local,
   execução real fica para o PC do usuário.
-
+- **Sessão 04:** `sexta/profile.py` (perfil + uso aprendido), `sexta/finance/market.py` (Yahoo v8, brapi,
+  BCB SGS), `sexta/radar.py` (monitoramento contínuo), ferramentas `market_quote`, `market_overview`,
+  `radar_status`; rotas offline (cotação, bolsa, Selic, novidades); notícias personalizadas pela afinidade;
+  13 feeds de mercado, IA e tecnologia; toasts com foto; cartão de cotações; 14 anéis animados no núcleo;
+  `docs/06_CATALOGO_DE_FUNCOES.md`. 112 testes. Rede do contêiner bloqueia as fontes: validação ao vivo no PC.

@@ -11,7 +11,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 
 const STATE_LABEL = { booting: "INICIALIZANDO", standby: "EM ESPERA", listening: "ESCUTANDO", processing: "PROCESSANDO",
   searching: "PESQUISANDO", speaking: "FALANDO", executing: "EXECUTANDO", awaiting: "AGUARDANDO", error: "FALHA" };
-const TOOL_LABEL = { open_app: "Abrir aplicativo", close_app: "Fechar aplicativo", open_url: "Abrir endereço", browser_search: "Pesquisa no navegador",
+const TOOL_LABEL = { market_quote: "Cotação", market_overview: "Mercado", radar_status: "Radar", open_app: "Abrir aplicativo", close_app: "Fechar aplicativo", open_url: "Abrir endereço", browser_search: "Pesquisa no navegador",
   open_folder: "Abrir pasta", list_installed_apps: "Listar aplicativos", system_info: "Informações do sistema", disk_usage: "Espaço em disco",
   list_processes: "Processos", get_datetime: "Data e hora", media_control: "Controle de mídia", set_volume: "Volume", set_autostart: "Inicialização automática",
   find_files: "Buscar arquivos", read_file: "Ler arquivo", file_info: "Informações do arquivo", create_folder: "Criar pasta", write_text_file: "Salvar arquivo",
@@ -127,6 +127,17 @@ function cardFor(display) {
       `<div class="row"><span>lembretes de hoje</span></div>` + (display.reminders?.length ? display.reminders.map((r) => `<div class="row"><b>${esc(r.texto)}</b><span>${esc(r.quando)}</span></div>`).join("") : `<div class="row"><b>nenhum</b></div>`) +
       (display.news?.length ? `<div class="row"><span>manchetes</span></div>` + display.news.map((n) => `<div><a href="#" data-url="${esc(n.link)}">${esc(n.title)}</a> <span class="muted">· ${esc(n.source)}</span></div>`).join("") : "");
   }
+  if (k === "market") {
+    const fmt = (v) => Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const rows = (display.quotes || []).map((q) => {
+      const ch = q.change_pct == null ? "" : `<em class="${q.change_pct >= 0 ? "up" : "down"}">${q.change_pct >= 0 ? "▲" : "▼"} ${fmt(Math.abs(q.change_pct))}%</em>`;
+      return `<div class="row mk"><b><a href="#" data-url="${esc(q.url)}">${esc(q.name)}</a></b><span>${fmt(q.price)} ${esc(q.symbol.startsWith("^") ? "pts" : q.currency)} ${ch}</span></div>`;
+    }).join("");
+    const ind = Object.values(display.indicators || {}).map((i) => `<div class="row"><b>${esc(i.label)}</b><span>${String(i.value).replace(".", ",")} ${esc(i.unit)} · ${esc(i.date.split("-").reverse().join("/"))}</span></div>`).join("");
+    const src = [...new Set((display.quotes || []).map((q) => q.source).concat(ind ? ["Banco Central do Brasil (SGS)"] : []))].join(" · ");
+    return rows + ind + `<div class="row"><span>fonte: ${esc(src)}</span></div>`;
+  }
+  if (k === "radar") return (display.news || []).map((n) => `<div class="rnews">${n.image ? `<img src="${esc(n.image)}" alt="" loading="lazy">` : ""}<div><a href="#" data-url="${esc(n.link)}">${esc(n.title)}</a><span class="muted small">${esc(n.source)}${n.age_hours != null ? ` · há ${Math.max(1, Math.round(n.age_hours))} h` : ""}</span></div></div>`).join("");
   if (k === "notes") return (display.results || []).slice(0, 6).map((r) => `<div class="row"><b>${esc(r.title)}</b><span>${esc(r.heading || r.root)}</span></div><div class="muted small">${esc(r.snippet)}</div>`).join("");
   if (k === "reminders") return (display.reminders || []).map((r) => `<div class="row"><b>${esc(r.texto)}</b><span>${esc(r.quando)} · ${esc(r.id)}</span></div>`).join("");
   return "";
@@ -524,6 +535,14 @@ link.on("confirm.resolved", (d) => { if (d.approved) sfx.play("confirm"); });
 link.on("reminder.due", () => sfx.play("alert"));
 link.on("learning.skill", (d) => toasts.show({ title: d.new ? "Nova habilidade" : "Habilidade atualizada", text: d.nome, kind: "gold", icon: "⌬", ttl: 9000, onClick: () => openBrain([d.id]) }));
 link.on("learning.started", (d) => toasts.show({ title: "Estudando", text: (d.topics || []).join(" · "), icon: "◎", ttl: 5000 }));
+link.on("radar.alert", (a) => {
+  const n = a.item || {};
+  sfx.play("toast");
+  toasts.show({ title: `Radar · ${n.category_label || "notícia"}`, text: n.title, image: n.image, meta: `${n.source || ""}${n.age_hours != null ? ` · há ${Math.max(1, Math.round(n.age_hours))} h` : ""}`,
+    icon: "◉", ttl: 14000, onClick: () => link.send("ui.open_url", { url: n.link }) });
+});
+link.on("radar.market", (a) => toasts.show({ title: "Mercado", text: a.text, meta: a.quote?.source, kind: (a.quote?.change_pct ?? 0) >= 0 ? "up" : "warn", icon: (a.quote?.change_pct ?? 0) >= 0 ? "▲" : "▼", ttl: 12000,
+  onClick: () => link.send("ui.open_url", { url: a.quote?.url }) }));
 link.on("reminder.due", (d) => toasts.show({ title: "Lembrete", text: d.text, kind: "warn", icon: "⏰", ttl: 15000 }));
 link.on("news.done", (d) => { if (ui.layout !== "news" && !briefing.active && d.items?.length) toasts.show({ title: "Notícias atualizadas", text: `${d.items.length} notícias · toque para apresentar`, icon: "◉", onClick: () => link.send("ui.text", { text: "apresente as notícias" }) }); });
 link.on("confirm.request", (c) => { if (document.hidden) return; toasts.show({ title: "Autorização necessária", text: c.title, kind: "warn", icon: "!", ttl: 5000 }); });

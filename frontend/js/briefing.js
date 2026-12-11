@@ -128,10 +128,13 @@ export class Briefing {
 // Notificações flutuantes (vidro), empilhadas no canto superior direito; somem sozinhas.
 export class Toasts {
   constructor(root) { this.root = root; }
-  show({ title, text = "", kind = "info", icon = "◆", ttl = 6000, onClick } = {}) {
+  show({ title, text = "", kind = "info", icon = "◆", ttl = 6000, onClick, image, meta } = {}) {
     const el = document.createElement("div");
-    el.className = `toast ${kind}`;
-    el.innerHTML = `<span class="t-ico">${esc(icon)}</span><div><b>${esc(title)}</b>${text ? `<p>${esc(text)}</p>` : ""}</div><i class="t-life" style="animation-duration:${ttl}ms"></i>`;
+    el.className = `toast ${kind}${image ? " has-img" : ""}`;
+    const pic = image ? `<img class="t-img" src="${esc(image)}" alt="" referrerpolicy="no-referrer">` : `<span class="t-ico">${esc(icon)}</span>`;
+    el.innerHTML = `${pic}<div><b>${esc(title)}</b>${text ? `<p>${esc(text)}</p>` : ""}${meta ? `<small>${esc(meta)}</small>` : ""}</div><i class="t-life" style="animation-duration:${ttl}ms"></i>`;
+    const im = el.querySelector(".t-img");
+    if (im) im.onerror = () => { im.outerHTML = `<span class="t-ico">${esc(icon)}</span>`; el.classList.remove("has-img"); };
     if (onClick) { el.classList.add("click"); el.onclick = () => { onClick(); this.dismiss(el); }; }
     this.root.prepend(el);
     while (this.root.children.length > 4) this.root.lastElementChild.remove();

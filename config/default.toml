@@ -146,10 +146,89 @@ category = "economia"
 name = "g1 Pop & Arte"
 url = "https://g1.globo.com/rss/g1/pop-arte/"
 category = "entretenimento"
+# --- finanças, mercado, IA e tecnologia (fontes priorizadas pelo perfil) ---
+[[news.feeds]]
+name = "InfoMoney"
+url = "https://www.infomoney.com.br/feed/"
+category = "mercado"
+[[news.feeds]]
+name = "Money Times"
+url = "https://www.moneytimes.com.br/feed/"
+category = "mercado"
+[[news.feeds]]
+name = "Exame"
+url = "https://exame.com/feed/"
+category = "mercado"
+[[news.feeds]]
+name = "Google Notícias — Bolsa e Ibovespa"
+url = "https://news.google.com/rss/search?q=Ibovespa+OR+%22bolsa+de+valores%22+OR+a%C3%A7%C3%B5es&hl=pt-BR&gl=BR&ceid=BR:pt-419"
+category = "mercado"
+[[news.feeds]]
+name = "Google Notícias — Mercados (EUA)"
+url = "https://news.google.com/rss/search?q=Nasdaq+OR+%22S%26P+500%22+OR+Nvidia+stock&hl=en-US&gl=US&ceid=US:en"
+category = "mercado"
+[[news.feeds]]
+name = "TechCrunch — IA"
+url = "https://techcrunch.com/category/artificial-intelligence/feed/"
+category = "ia"
+[[news.feeds]]
+name = "The Verge — IA"
+url = "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml"
+category = "ia"
+[[news.feeds]]
+name = "MIT Technology Review — IA"
+url = "https://www.technologyreview.com/topic/artificial-intelligence/feed"
+category = "ia"
+[[news.feeds]]
+name = "Google — Blog de IA"
+url = "https://blog.google/technology/ai/rss/"
+category = "ia"
+[[news.feeds]]
+name = "Hugging Face — Blog"
+url = "https://huggingface.co/blog/feed.xml"
+category = "ia"
+[[news.feeds]]
+name = "Ars Technica"
+url = "https://feeds.arstechnica.com/arstechnica/index"
+category = "tecnologia"
+[[news.feeds]]
+name = "Canaltech"
+url = "https://canaltech.com.br/rss/"
+category = "tecnologia"
+[[news.feeds]]
+name = "Olhar Digital"
+url = "https://olhardigital.com.br/feed/"
+category = "tecnologia"
 [[news.feeds]]
 name = "Google Notícias — Entretenimento"
 url = "https://news.google.com/rss/headlines/section/topic/ENTERTAINMENT?hl=pt-BR&gl=BR&ceid=BR:pt-419"
 category = "entretenimento"
+
+[profile]                       # a Sexta se adapta a quem usa: ajuste em config/user.toml
+role = "assistente pessoal de um profissional de tecnologia e IA que acompanha o mercado financeiro"
+focus = "Trabalho com tecnologia e inteligência artificial e acompanho finanças, bolsa de valores e ações (B3 e EUA)."
+interests = ["inteligência artificial", "IA", "LLM", "OpenAI", "Anthropic", "Google", "Nvidia", "Microsoft", "Apple",
+             "chips", "semicondutores", "data center", "startup", "Ibovespa", "bolsa", "ações", "dólar", "Selic",
+             "juros", "inflação", "IPCA", "Copom", "Fed", "Nasdaq", "S&P 500", "Petrobras", "Vale", "Itaú",
+             "balanço", "dividendos", "bitcoin", "criptomoedas"]
+focus_categories = ["mercado", "economia", "ia", "tecnologia"]
+trusted_sources = ["InfoMoney", "Money Times", "Exame", "g1", "Agência Brasil", "BBC", "MIT Technology Review",
+                   "TechCrunch", "The Verge", "Ars Technica", "Google", "Hugging Face", "Tecnoblog", "Canaltech"]
+adapt = true                    # aprende com o uso quais temas/ativos você mais pede (só contadores, local)
+
+[market]                        # cotações reais e gratuitas (somente leitura): Yahoo Finance, brapi, Banco Central
+enabled = true
+watchlist = ["^BVSP", "USDBRL=X", "PETR4", "VALE3", "ITUB4", "^GSPC", "^IXIC", "NVDA", "MSFT", "BTC-USD"]
+alert_move_pct = 3.0            # avisa quando um ativo da lista se move mais que isso no dia (durante o pregão)
+cache_seconds = 60
+
+[radar]                         # sempre ligada: monitora os temas do perfil e avisa com foto, fonte e horário
+enabled = true
+poll_minutes = 20
+min_score = 0.55
+max_alerts_per_cycle = 2
+speak_alerts = false            # true: fala o aviso quando estiver acordada e ociosa (nunca interrompe)
+quiet_hours = "23:00-07:00"     # sem avisos nesse intervalo
 
 [web]
 search_backend = "ddgs"         # ddgs | searxng | none
@@ -185,7 +264,9 @@ max_pages_per_topic = 3
 keep_awake = false              # true: o PC não suspende por ociosidade nas horas antes/durante o estudo (não muda o plano de energia)
 interests = ["atalhos de teclado úteis do Windows 11", "como organizar a pasta Downloads",
              "técnicas de produtividade pomodoro", "como verificar notícias falsas",
-             "como liberar espaço em disco no Windows com segurança", "playlists para concentração no Spotify"]
+             "como liberar espaço em disco no Windows com segurança", "playlists para concentração no Spotify",
+             "como ler o balanço trimestral de uma empresa listada", "indicadores fundamentalistas: P/L, ROE e dividend yield",
+             "novidades em modelos de IA de código aberto", "como avaliar a confiabilidade de uma fonte de notícias financeiras"]
 
 [ui]
 host = "127.0.0.1"

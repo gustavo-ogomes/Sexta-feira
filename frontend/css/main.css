@@ -459,3 +459,16 @@ body.lowfx .panel, body.lowfx .gwin, body.lowfx .toast { background: rgba(8,18,2
 body.lowfx .holo-grid { animation: none; display: none; }
 @media (prefers-reduced-motion: reduce) { .holo-grid { animation: none; } .gwin, .panel { transition-duration: .01s !important; animation: none !important; } }
 .activity:empty::after { content: "Nenhuma ação nesta sessão"; display: block; font: 400 11px var(--f-mono); color: var(--muted); opacity: .55; padding: 6px 0; letter-spacing: .04em; }
+
+/* radar e mercado */
+.toast .t-img { flex: none; width: 84px; height: 64px; object-fit: cover; border-radius: 6px; border: 1px solid rgba(140,220,255,.18); }
+.toast.has-img { width: min(420px, 92vw); align-self: flex-end; }
+.toast small { display: block; margin-top: 4px; font: 400 10.5px var(--f-mono); color: var(--muted); letter-spacing: .04em; }
+.toast.up .t-ico { color: var(--mint); border-color: rgba(80,240,180,.45); }
+.toasts { width: min(420px, 92vw); }
+.toasts .toast:not(.has-img) { width: min(360px, 90vw); align-self: flex-end; }
+.row.mk em { font-style: normal; margin-left: 8px; font: 600 11px var(--f-mono); }
+.row.mk em.up { color: var(--mint); } .row.mk em.down { color: var(--red); }
+.rnews { display: flex; gap: 10px; align-items: flex-start; margin: 6px 0; }
+.rnews img { width: 72px; height: 48px; object-fit: cover; border-radius: 4px; flex: none; }
+.rnews span { display: block; margin-top: 2px; }

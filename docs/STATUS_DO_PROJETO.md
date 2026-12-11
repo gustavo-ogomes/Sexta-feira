@@ -47,6 +47,10 @@ leituras reais, gráfico de CPU/RAM, sons de interface sintetizados, modo de efe
 antecipada e pausas naturais; bancada `scripts/voice_check.py`; estudo com saída estruturada (Ollama) e opção
 `keep_awake`; doctor ampliado; documentação revisada (README com capturas, arquitetura, stack, voz, pesquisa); boot cinematográfico; leitura natural de datas/moedas/URLs; 100 testes.
 
+**Sessão 04:** perfil adaptativo (finanças, bolsa, tecnologia, IA), cotações e indicadores reais (Yahoo, brapi,
+Banco Central), radar sempre ligado com avisos ilustrados, 13 feeds novos, núcleo com 14 anéis animados,
+catálogo de funções (`docs/06`); 112 testes. Pendente: validar mercado e feeds ao vivo no PC.
+
 ## Próximas tarefas
 1. **Próxima tarefa exata:** no Windows, rodar `scripts\install_windows.bat` → `python scripts\doctor.py` → corrigir
    cada falha apontada → `python scripts\news_live_test.py` (notícias reais + capturas em `medias/`) →

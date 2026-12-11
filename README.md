@@ -21,6 +21,9 @@ narrados pela voz) e gerar capturas dele, rode `python scripts/news_live_test.py
 
 ## Destaques
 
+- **Feita para você** — perfil adaptativo; o padrão acompanha finanças, bolsa, tecnologia e IA. Cotações reais
+  (B3, EUA, câmbio, cripto, Selic e IPCA do Banco Central) e um radar sempre ligado que avisa com foto, fonte e horário.
+
 - **Voz natural e local** — Kokoro-82M (voz `pf_dora`) gera a fala a partir do texto que a IA produz, sem frases
   gravadas; normalizador pt-BR (números, horas, R$, siglas), fala trecho a trecho com a 1ª oração em ~1 s,
   interrupção imediata ("pare", Esc, ■). Reservas automáticas: vozes do Windows (WinRT/SAPI).

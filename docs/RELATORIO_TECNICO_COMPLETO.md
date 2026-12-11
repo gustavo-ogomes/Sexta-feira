@@ -7,7 +7,7 @@
 >
 > Documentos de detalhe (fonte da verdade para cada tema): `docs/01_PESQUISA_TECNICA.md`,
 > `docs/02_STACK_TECNOLOGICA.md`, `docs/03_ARQUITETURA.md`, `docs/04_IDENTIDADE_E_DESIGN.md`,
-> `docs/05_TESTES_E_LIMITACOES.md`, `docs/VOZ.md`, `docs/CEREBRO.md`, `docs/SPOTIFY.md`,
+> `docs/05_TESTES_E_LIMITACOES.md`, `docs/06_CATALOGO_DE_FUNCOES.md`, `docs/VOZ.md`, `docs/CEREBRO.md`, `docs/SPOTIFY.md`,
 > `docs/STATUS_DO_PROJETO.md`, `docs/LOG_DE_DESENVOLVIMENTO.md`, `HANDOFF_CODEX.md`, `medias/README.md`.
 
 ---
@@ -23,7 +23,7 @@ elemento, logo ou interface da Marvel. Ela:
   texto;
 - conversa usando um **modelo de linguagem trocável**: Ollama local (padrão `qwen3:8b`), qualquer API compatível
   com OpenAI, ou um **modo offline** sem IA que entende comandos diretos;
-- **age no PC** por uma camada de ferramentas tipadas e auditadas (45 ferramentas): aplicativos, janelas,
+- **age no PC** por uma camada de ferramentas tipadas e auditadas (48 ferramentas): aplicativos, janelas,
   arquivos, sistema, mídia, volume, lembretes, clima, web, notícias, Spotify, memória e cérebro;
 - **pede autorização específica** para qualquer ação sensível, numa tela que mostra o arquivo ou aplicativo
   afetado, o local, a operação, as consequências e os botões Autorizar e Cancelar. A autorização expira e
@@ -34,6 +34,13 @@ elemento, logo ou interface da Marvel. Ela:
   resumo, fonte e horário; as anteriores vão para janelas de vidro nas laterais. Distingue a data de
   publicação da data do acontecimento;
 - tem **memória persistente** (SQLite + FTS5) com filtro que impede gravar senhas e dados sensíveis;
+- **se adapta a cada usuário** (`[profile]`): papel, temas e fontes preferidas, mais o que o usuário mais
+  pede, aprendido localmente. O perfil padrão é o do dono: assistente com foco em **finanças, bolsa, ações,
+  tecnologia e IA**;
+- traz **dados de mercado reais** (ações B3/EUA, índices, câmbio, cripto; Selic, IPCA e dólar do Banco
+  Central), sempre com fonte e horário, e **somente leitura**;
+- tem um **radar sempre ligado**: a cada 20 min monitora notícias dos temas do perfil e movimentos fortes dos
+  ativos, e avisa com foto real, manchete, fonte e horário;
 - tem um **"cérebro" em Markdown compatível com Obsidian**: habilidades aprendidas, temas e notas, mostrados
   num mapa neural 3D. Ela **estuda sozinha de madrugada** (pesquisa, valida e grava habilidades) e conta o
   que aprendeu quando o usuário volta.
@@ -43,7 +50,7 @@ desativado por padrão, com trava dupla. Nenhuma integração é simulada: o que
 indisponível, não como um resultado inventado.
 
 **Tamanho atual:** cerca de 7,6 mil linhas de Python em `sexta/` e cerca de 12 mil linhas somando backend,
-frontend, scripts, testes e configuração. **103 testes automatizados** passando (cerca de 9 s).
+frontend, scripts, testes e configuração. **112 testes automatizados** passando (cerca de 9 s).
 
 ---
 
@@ -141,6 +148,9 @@ frontend, scripts, testes e configuração. **103 testes automatizados** passand
 | `app.py` | 431 | Composição: cria serviços, provedores, servidor, voz, tarefas; trata comandos `ui.*`; encerramento ordenado. |
 | `config.py` | 279 | Dataclasses de configuração; `config/default.toml` + `config/user.toml` + `.env`. |
 | `net.py` | 17 | `web_session()`: aiohttp com `trust_env` (proxy do sistema) e User-Agent. |
+| `profile.py` | 120 | Perfil adaptativo: palavras-chave, categorias e fontes do perfil + uso aprendido (meia-vida de 30 dias); afinidade 0..1; bloco do prompt. |
+| `radar.py` | 150 | Monitoramento contínuo: notícias do perfil (sem tocar no cache do briefing), movimentos de ativos no pregão, horário de silêncio, `radar.alert`/`radar.market`. |
+| `finance/market.py` | 230 | Cotações (Yahoo v8 → brapi como reserva), indicadores do BCB SGS, apelidos ("dólar", "petrobras"…), horário da B3. |
 | `core/orchestrator.py` | 412 | Estados, ativação, turnos (`Turn`), stop/barge-in, follow-up, briefing de notícias, replay. |
 | `core/state.py` | 65 | Enum de estados (BOOTING, STANDBY, LISTENING, PROCESSING, SEARCHING, SPEAKING, AWAITING…). |
 | `core/persona.py` | 101 | Frases da persona: saudação por horário, `news_line`, ordinais, encerramento, anúncio do que aprendeu. |
@@ -289,7 +299,7 @@ sistema (`sexta/net.py`).
 
 ---
 
-## 5. Ferramentas (45) e níveis de risco
+## 5. Ferramentas (48) e níveis de risco
 
 | Grupo | Ferramentas (risco) |
 |---|---|
@@ -298,6 +308,7 @@ sistema (`sexta/net.py`).
 | Sistema | `system_info`, `disk_usage`, `list_processes`, `get_datetime` (READ); `media_control`, `set_volume`, `screenshot` (LOW); `set_autostart` (MEDIUM) |
 | Produtividade | `set_reminder`, `cancel_reminder` (LOW); `list_reminders`, `weather` (Open-Meteo), `daily_briefing` (READ) |
 | Web/Notícias | `web_search`, `read_webpage`, `wikipedia`, `get_news`, `present_news` (READ) |
+| Mercado/Radar | `market_quote`, `market_overview`, `radar_status` (READ): cotações públicas, nunca operações |
 | Spotify | `play_music`, `spotify_connect` (LOW): OAuth PKCE, sem compras |
 | Memória | `memory_search` (READ); `memory_save`, `ui_mode` (LOW); `memory_forget` (MEDIUM) |
 | Cérebro | `vault_search`, `vault_read`, `list_skills`, `show_brain_map` (READ); `study_now` (LOW) |
@@ -361,13 +372,14 @@ automáticas.
 
 ## 9. Qualidade: testes e medições
 
-### 9.1 Suíte automatizada (103 testes, cerca de 9 s): `python -m pytest`
+### 9.1 Suíte automatizada (112 testes, cerca de 9 s): `python -m pytest`
 
 | Arquivo | Cobre |
 |---|---|
 | `test_security.py` | PathGuard (limites, symlink), níveis de política, clique × voz, mutação de argumentos, cancelamento de confirmação. |
 | `test_memory.py` | Persistência, FTS, rejeição de dados sensíveis. |
-| `test_routes.py` | 27 frases do roteador offline + frase desconhecida. |
+| `test_routes.py` | 31 frases do roteador offline + frase desconhecida. |
+| `test_finance_radar.py` | Parsers Yahoo/brapi/BCB no formato real, reserva da brapi, horário da B3, afinidade e adaptação do perfil, radar (sem repetição, horário de silêncio, não troca o cache). |
 | `test_providers_orchestrator.py` | Cadeia de provedores, fala antecipada, ordem do briefing, replay, esquema JSON no Ollama. |
 | `test_news_voice_tools.py` | Parser RSS, datas do fato, ranking, divisão de frases, normalização pt-BR (incluindo datas, moedas, URLs). |
 | `test_brain.py`, `test_brain_learning.py` | Vault, habilidades, relevância, agenda do estudo, temas, keep-awake. |
@@ -422,6 +434,33 @@ automáticas.
 
 ---
 
+## 10-A. Perfil, mercado e radar (detalhes)
+
+- **Fontes de mercado:**
+  - Yahoo Finance, endpoint de gráfico v8: não oficial e sem chave; pode limitar acesso (429).
+  - brapi.dev, como reserva para a B3: `BRAPI_TOKEN` gratuito e opcional no `.env`.
+  - Banco Central SGS: oficial; Selic 432, IPCA 433/13522, dólar 1; licença ODbL, então a fonte é sempre citada.
+- **Garantias:**
+  - nenhuma cotação é estimada; falhas são informadas;
+  - não há compra, venda ou acesso a corretora;
+  - os dados trazem um aviso de que não são recomendação de investimento.
+- **Feeds novos:**
+  - Mercado: InfoMoney, Money Times, Exame, Google Notícias (Ibovespa/ações; Nasdaq/S&P/Nvidia).
+  - IA: TechCrunch, The Verge, MIT Technology Review, Google AI, Hugging Face.
+  - Tecnologia: Ars Technica, Canaltech, Olhar Digital.
+  - Total: 29 feeds.
+- **Radar:**
+  - roda a cada `poll_minutes`, com pontuação `0,6 × afinidade + 0,4 × relevância`, limiar `min_score`;
+  - avisa no máximo 2 itens por ciclo, prefere notícias com foto e ignora notícias com mais de 12 h;
+  - os IDs já vistos ficam salvos (kv) para não repetir depois de reiniciar.
+- **Interface:**
+  - toasts com a foto da matéria, mais fonte e idade; clique abre a matéria;
+  - cartão de cotações com ▲/▼ colorido e indicadores com data;
+  - núcleo com 14 anéis animados independentes; o modo efeitos leves esconde os anéis mais pesados.
+- **Pendência:** os dados de mercado e os feeds não puderam ser consultados ao vivo no contêiner (rede
+  bloqueada). Os parsers foram testados com respostas no formato real. Validar no PC com
+  `python scripts\news_live_test.py` e perguntando "como está a bolsa hoje".
+
 ## 11. Histórico (resumo por sessão)
 
 | Sessão | Entregas |
@@ -429,6 +468,7 @@ automáticas.
 | 01 | Arquitetura completa, núcleo asyncio, servidor/UI, estados, ativação, 40 ferramentas, segurança (PathGuard, PermissionManager, confirmação), memória, notícias com duas datas, Spotify, docs 01–05, HANDOFF. |
 | 02 | Robustez, provedores com fallback, TTS WinRT/SAPI/Piper, doctor, instalação Windows, testes. |
 | 03 | Pesquisa de voz (ElevenLabs × locais) e Obsidian; Kokoro como padrão; normalização e efeitos; anéis estilo próprio; cérebro Obsidian (vault, habilidades, learner noturno, anúncio, mapa neural 3D, aba Habilidades, 5 ferramentas). |
+| 04 | Perfil adaptativo (finanças/tecnologia/IA), mercado real (Yahoo/brapi/BCB), radar sempre ligado com avisos ilustrados, 13 feeds novos, 14 anéis animados no núcleo, catálogo de funções (`docs/06`), 112 testes. |
 | 03 (cont.) | Briefing narrado com janelas de vidro; toasts; HUD de vidro, grade holográfica, moldura e telemetria; sons WebAudio; voz com 1ª oração antecipada e pausas; bancada de voz; JSON Schema no Ollama; keep-awake; boot cinematográfico; normalização de datas e moedas; `medias/`; teste de notícias reais; proxy do sistema; 3 bugs corrigidos; documentação profissional. |
 
 O histórico detalhado, com cada decisão, está em `docs/LOG_DE_DESENVOLVIMENTO.md`. Os commits estão no
