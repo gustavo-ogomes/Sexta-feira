@@ -5,6 +5,7 @@ import asyncio
 import logging
 import sys
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
@@ -27,6 +28,9 @@ from .security.paths import PathGuard
 from .security.permissions import PermissionManager
 from .server.app import UIServer
 from .tools import all_tools, winapi
+from .brain.learner import Learner
+from .brain.skills import SkillStore
+from .brain.vault import Vault
 from .tools.apps import AppIndex
 from .tools.base import ToolContext
 from .tools.registry import ToolRegistry
@@ -89,12 +93,17 @@ class SextaApp:
         self.services["reminders"].start()
         self._tasks.append(asyncio.create_task(asyncio.to_thread(apps.build)))
         self.agent = Agent(s, self.bus, self.memory, self.registry, build_providers(s), self.services)
+        self._setup_brain()
         self.speaker = Speaker(s, self.bus)
         self._bg: set[asyncio.Task] = set()
         self.persona = Persona(s.assistant)
         self.orch = Orchestrator(s, self.bus, self.state, self.memory, self.agent, self.speaker, self.permissions,
                                  self.persona, self.services)
         self.bus.subscribe("reminder.due", self._on_reminder)
+        learner = self.services["learner"]
+        learner.last_interaction = lambda: self.orch.last_interaction
+        self.orch.learner = learner
+        learner.start()
         self.server = UIServer(self.bus, s.root / "frontend", s.ui.host, s.ui.port)
         self.server.handler = self.handle_ui
         self.server.on_connect = self.on_connect
@@ -163,6 +172,30 @@ class SextaApp:
                     self.orch.stt = None
                 self.voice_status["stt"] = self.orch.stt.name if self.orch.stt else None
                 await self.publish_voice_status()
+
+    def _setup_brain(self) -> None:
+        """Cérebro (Obsidian): índice, habilidades e estudo autônomo."""
+        s = self.settings
+        ob = s.obsidian
+        brain = s.path(ob.brain_path)
+        user_vault = Path(ob.vault_path).expanduser() if ob.vault_path.strip() else None
+        vault = Vault(brain, user_vault, s.path(ob.index_path), ob.exclude)
+        risks = {d["name"]: d["risk"] for d in self.registry.describe()}
+        skills = SkillStore(vault, self.memory, risks)
+        roots = [str(brain)] + ([str(user_vault)] if user_vault else [])
+        self.services.update({"vault": vault, "skills": skills, "vault_guard": PathGuard(roots),
+                              "learner": Learner(s, self.bus, self.memory, self.agent, self.services["web"], skills,
+                                                 self.registry)})
+        self._tasks.append(asyncio.create_task(self._vault_watch()))
+
+    async def _vault_watch(self) -> None:
+        """Mantém o índice atualizado (varredura incremental por data de modificação)."""
+        while True:
+            try:
+                await asyncio.to_thread(self.services["vault"].scan)
+            except Exception:  # noqa: BLE001
+                log.exception("Falha ao indexar o cofre")
+            await asyncio.sleep(120)
 
     async def _on_reminder(self, topic: str, r: dict) -> None:
         late = " (atrasado: o computador estava desligado)" if r.get("late_seconds", 0) > 120 else ""
@@ -275,6 +308,25 @@ class SextaApp:
                 await self.server.send(ws, "status", await self.status())
             self._bg.add(t := asyncio.get_running_loop().create_task(connect()))
             t.add_done_callback(self._bg.discard)
+        elif topic == "ui.brain.graph":
+            v = self.services["vault"]
+            await asyncio.to_thread(v.scan)
+            hl = [str(x) for x in data.get("highlight", [])][:20]
+            g = await asyncio.to_thread(v.graph, self.settings.obsidian.show_vault_in_map, 250, hl)
+            await self.server.send(ws, "brain.graph", g)
+        elif topic == "ui.skills.list":
+            await self.server.send(ws, "skills.list", await self.skills_payload())
+        elif topic == "ui.skills.status":
+            # Mudança de status pelo usuário (clique): só altera notas de habilidade do próprio cérebro.
+            await asyncio.to_thread(self.services["skills"].set_status, str(data.get("id", "")), str(data.get("status", "")))
+            await asyncio.to_thread(self.services["vault"].scan)
+            await self.server.send(ws, "skills.list", await self.skills_payload())
+        elif topic == "ui.study.now":
+            learner = self.services["learner"]
+            if not learner.running:
+                t = asyncio.get_running_loop().create_task(learner.session(reason="botão Estudar agora"))
+                self._bg.add(t)
+                t.add_done_callback(self._bg.discard)
         elif topic == "ui.status":
             if data.get("persist"):
                 save_overrides(self.settings.overrides_file or overrides_path(self.settings.root),
@@ -291,6 +343,14 @@ class SextaApp:
                 if not val:
                     self.speaker.stop()
             await self.server.send(ws, "status", await self.status())
+
+    async def skills_payload(self) -> dict[str, Any]:
+        store = self.services["skills"]
+        uses = store.uses()
+        skills = await asyncio.to_thread(store.all)
+        return {"skills": [sk.public(uses.get(sk.id, 0)) for sk in skills], "study": self.services["learner"].status(),
+                "brain_path": str(store.vault.brain),
+                "vault_path": str(store.vault.user_vault) if store.vault.user_vault else ""}
 
     async def status(self) -> dict[str, Any]:
         """Diagnóstico para o painel 'Sistema' (somente leitura, sem segredos)."""
@@ -335,6 +395,10 @@ class SextaApp:
             t.cancel()
         if self.services["reminders"]._task:
             self.services["reminders"]._task.cancel()
+        lt = self.services["learner"]._task
+        if lt:
+            lt.cancel()
+        self.services["vault"].close()
         if self.orch.voice:
             self.orch.voice.stop()
         self.speaker.stop()

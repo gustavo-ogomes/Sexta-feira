@@ -54,6 +54,14 @@ def route(text: str) -> ToolCall | None:
                                          "text": "o temporizador terminou"})
     if re.search(r"\b(resumo do dia|briefing|como esta (o )?meu dia|o que tenho (para|pra) hoje)\b", t):
         return ToolCall("daily_briefing", {})
+    if re.search(r"\b(mapa neural|seu cerebro|teu cerebro|mapa mental|seus neuronios)\b", t):
+        return ToolCall("show_brain_map", {})
+    if re.search(r"\b(quais|que|liste|lista|listar|mostre|mostra|ver)\b.*\b(habilidades|skills)\b|^(habilidades|skills)$", t):
+        return ToolCall("list_skills", {})
+    if m := re.match(r"(?:va |vai )?(?:estude|estuda|estudar|aprenda|aprende|aprender)(?: agora)?(?: (?:sobre|a respeito de|como) (.+))?$", t):
+        return ToolCall("study_now", {"topic": _orig(text, (m.group(1) or "").strip())})
+    if m := re.match(r"(?:procure|procura|busque|busca|pesquise|pesquisa|encontre|ache)\s+(?:nas |em )?(?:minhas notas|no obsidian|no meu obsidian|no cofre|nas notas)\s+(?:sobre |por )?(.+)", t):
+        return ToolCall("vault_search", {"query": _orig(text, m.group(1))})
     if re.search(r"\b(meus lembretes|lista de lembretes|quais lembretes)\b", t):
         return ToolCall("list_reminders", {})
     if m := re.search(r"\b(?:previsao do tempo|como esta o tempo|vai chover|temperatura)(?: (?:em|no|na|de|para) (.+))?$", t):

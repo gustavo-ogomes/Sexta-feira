@@ -168,6 +168,24 @@ max_read_bytes = 200000
 confirm_timeout_seconds = 60
 allow_admin = false
 
+[obsidian]
+vault_path = ""                 # seu cofre do Obsidian (ex.: "~/Documents/MeuCofre") — a Sexta só LÊ, nunca altera
+brain_path = "data/cerebro"     # cérebro da Sexta: habilidades, mapa e diário. Abra no Obsidian: "Abrir pasta como cofre"
+index_path = "data/vault_index.db"
+exclude = []                    # pastas do seu cofre que a Sexta não deve ler (ex.: ["Diário", "Privado"])
+show_vault_in_map = true        # mostra também suas notas no mapa neural
+
+[learning]                      # estudo autônomo (precisa de modelo de IA local e internet; PC ligado e ocioso)
+enabled = true
+window_start = "01:00"
+window_end = "06:00"
+idle_minutes = 30               # só estuda se ninguém usou a assistente nos últimos N minutos
+max_skills_per_session = 3
+max_pages_per_topic = 3
+interests = ["atalhos de teclado úteis do Windows 11", "como organizar a pasta Downloads",
+             "técnicas de produtividade pomodoro", "como verificar notícias falsas",
+             "como liberar espaço em disco no Windows com segurança", "playlists para concentração no Spotify"]
+
 [ui]
 host = "127.0.0.1"
 port = 0                        # 0 = porta livre aleatória

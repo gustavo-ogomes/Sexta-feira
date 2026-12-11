@@ -19,6 +19,9 @@ def settings(tmp_path) -> Settings:
     s.security.confirm_timeout_seconds = 2
     s.memory.db_path = str(tmp_path / "test.db")
     s.tts.provider, s.tts.fallback = "null", []      # testes não usam motores de voz reais
+    s.obsidian.brain_path = str(tmp_path / "cerebro")
+    s.obsidian.index_path = str(tmp_path / "vault_index.db")
+    s.obsidian.vault_path = ""
     return s
 
 

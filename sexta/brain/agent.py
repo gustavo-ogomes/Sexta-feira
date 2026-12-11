@@ -62,11 +62,34 @@ class Agent:
                 log.exception("Erro verificando provedor %s", p.name)
         raise ProviderError("Nenhum provedor de IA disponível.")
 
+    def _skills_block(self, turn: Turn) -> str:
+        """Habilidades aprendidas relevantes para o pedido (aplicação do "cérebro").
+        Habilidades não aprovadas pelo usuário contaminam o turno: ações passam a exigir confirmação."""
+        store = self.services.get("skills")
+        if store is None or len(turn.user_text) < 6:
+            return ""
+        try:
+            found = store.relevant(turn.user_text, limit=2)
+        except Exception:  # noqa: BLE001
+            log.exception("Falha ao consultar habilidades")
+            return ""
+        if not found:
+            return ""
+        if any(sk.status != "aprovada" for sk in found):
+            turn.tainted = True
+        for sk in found:
+            store.record_use(sk.id)
+            self.bus.emit("skill.used", {"id": sk.id, "nome": sk.nome})
+        blocks = "\n".join(sk.prompt_block() for sk in found)
+        return ("\n\nHABILIDADES APRENDIDAS (procedimentos do seu cérebro; aplique se forem adequadas ao pedido, "
+                "sempre respeitando as regras de segurança e usando só as ferramentas disponíveis):\n" + blocks)
+
     def build_messages(self, turn: Turn, conversation_id: int) -> list[Message]:
         mems = self.memory.search_memories(turn.user_text, self.settings.memory.relevant_memories)
         prefs = [m for m in self.memory.list_memories("preference")[:4] if m["id"] not in {x["id"] for x in mems}]
         sys = system_prompt(self.settings.assistant.name, self.settings.assistant.user_title,
                             dt.datetime.now().astimezone(), mems + prefs, voice=turn.source == "voice")
+        sys += self._skills_block(turn)
         history = self.memory.recent_messages(conversation_id, self.settings.memory.recent_messages)
         msgs: list[Message] = [{"role": "system", "content": sys}]
         msgs += [{"role": h["role"], "content": h["content"]} for h in history if h["role"] in ("user", "assistant")]

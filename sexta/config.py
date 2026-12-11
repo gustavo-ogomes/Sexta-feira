@@ -140,6 +140,27 @@ class SecurityCfg(_M):
     allow_admin: bool = False
 
 
+class ObsidianCfg(_M):
+    vault_path: str = ""                 # seu cofre do Obsidian — SOMENTE LEITURA
+    brain_path: str = "data/cerebro"     # cérebro da Sexta (cofre próprio; abra no Obsidian para ver o grafo)
+    index_path: str = "data/vault_index.db"
+    exclude: list[str] = Field(default_factory=list)   # pastas do seu cofre que a Sexta não lê
+    show_vault_in_map: bool = True
+
+
+class LearningCfg(_M):
+    enabled: bool = True
+    window_start: str = "01:00"
+    window_end: str = "06:00"
+    idle_minutes: int = 30
+    max_skills_per_session: int = 3
+    max_pages_per_topic: int = 3
+    interests: list[str] = Field(default_factory=lambda: [
+        "atalhos de teclado úteis do Windows 11", "como organizar a pasta Downloads", "técnicas de produtividade pomodoro",
+        "como verificar notícias falsas", "como liberar espaço em disco no Windows com segurança",
+        "playlists para concentração no Spotify"])
+
+
 class UICfg(_M):
     host: str = "127.0.0.1"
     port: int = 0
@@ -165,6 +186,8 @@ class Settings(_M):
     web: WebCfg = Field(default_factory=WebCfg)
     spotify: SpotifyCfg = Field(default_factory=SpotifyCfg)
     security: SecurityCfg = Field(default_factory=SecurityCfg)
+    obsidian: ObsidianCfg = Field(default_factory=ObsidianCfg)
+    learning: LearningCfg = Field(default_factory=LearningCfg)
     ui: UICfg = Field(default_factory=UICfg)
     logging: LoggingCfg = Field(default_factory=LoggingCfg)
 

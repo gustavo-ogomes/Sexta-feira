@@ -54,3 +54,17 @@ class Persona:
 
     def boot_line(self) -> str:
         return f"{self.cfg.name} online."
+
+    def learned(self, names: list[str], now: dt.datetime) -> str:
+        """Saudação de quando ela aprendeu algo sozinha desde a última conversa."""
+        t = self.title
+        p = period(now)
+        saud = {"manha": "Bom dia", "tarde": "Boa tarde", "noite": "Boa noite", "madrugada": "Olá"}.get(p, "Olá")
+        if len(names) == 1:
+            what = f"aprendi uma habilidade nova: {names[0]}"
+        else:
+            what = f"aprendi {len(names)} habilidades novas: " + ", ".join(names[:-1]) + f" e {names[-1]}"
+        away = "dormia" if p == "manha" else "esteve fora"
+        voce = "o senhor" if t == "senhor" else ("a senhora" if t == "senhora" else "você")
+        return (f"{saud}, {t}. Tenho novidades. Enquanto {voce} {away}, estudei e {what}. "
+                f"Já está no meu cérebro. Veja como ficou o meu mapa neural.")

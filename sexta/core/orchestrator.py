@@ -8,6 +8,7 @@ import re
 import time
 
 from ..brain.agent import Agent, speakable
+from ..brain.learner import GAP_RE
 from ..brain.providers.base import ProviderError
 from ..config import Settings
 from ..memory.store import MemoryStore
@@ -46,6 +47,7 @@ class Orchestrator:
         self.services = services
         self.stt = stt
         self.voice = None                 # VoiceInput, atribuído pelo app quando o microfone está disponível
+        self.learner = None               # Learner (aprendizado autônomo), atribuído pelo app
         self.armed = settings.activation.arming_scope == "never"
         self.pending_offer: str | None = None
         self.conversation_id: int | None = None
@@ -103,10 +105,20 @@ class Orchestrator:
         hours = (time.time() - self.last_interaction) / 3600 if self.last_interaction else None
         news = self.services.get("news")
         news_ready = bool(news and news.last_result)
+        learned: list[dict] = []
+        if self.learner is not None:
+            self.learner.pause()              # o usuário chegou: estudo em segundo plano cede a vez
+            learned = self.learner.unannounced()
         if first or hours is None or hours >= 0.5:
-            text, offer = self.persona.greeting(dt.datetime.now(), hours, news_ready)
+            text, offer = self.persona.greeting(dt.datetime.now(), hours, news_ready and not learned)
         else:
             text, offer = self.persona.wake_ack(), False
+        if learned:
+            # Aprendeu algo enquanto o usuário estava fora: conta e mostra o mapa neural (sem oferecer notícias agora).
+            names = [str(item.get("nome", "")) for item in learned if item.get("nome")] or ["uma habilidade"]
+            text, offer = self.persona.learned(names, dt.datetime.now()), False
+            self.learner.mark_announced()
+            await self.bus.publish("ui.layout", {"mode": "brain", "highlight": [i.get("id") for i in learned]})
         self.pending_offer = "news" if offer else None
         self._touch()
         if not await self.say(text, kind="greeting"):
@@ -209,6 +221,8 @@ class Orchestrator:
             if early:
                 early.close()
         self.memory.add_message(conv, "assistant", reply)
+        if self.learner is not None and GAP_RE.search(reply[:400]):
+            self.learner.add_gap(turn.user_text)   # lacuna: vira tema de estudo na próxima sessão
         await self.bus.publish("assistant.message", {"id": turn.id, "text": reply,
                                                      "provider": self.agent.active.name if self.agent.active else ""})
         limit = 420 if turn.source == "voice" else 260
