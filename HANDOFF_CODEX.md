@@ -73,7 +73,8 @@ checklist abaixo, corrigindo o que falhar (prioridade: janela/bandeja → microf
 3. "Traga o Chrome para frente", "Mostre a área de trabalho", "Me lembre em 1 minuto de testar" (aviso falado), "Como está o tempo em São Paulo?".
 4. "Abra o Spotify", "Coloque Highway to Hell", "Mostre quanto espaço tenho no disco C", "Feche o aplicativo que está aberto" (deve pedir confirmação).
 5. "Mostre as notícias" com feeds reais (`python scripts/check_feeds.py` antes; corrigir URLs quebradas em `config/default.toml`).
-6. Medir CPU em standby e com a UI aberta; registrar em `docs/05`.
+6. Painel ⚙ Sistema: todos os itens verdes que deveriam estar; "Resumo do dia"; histórico na gaveta Memória.
+7. Medir CPU em standby e com a UI aberta; registrar em `docs/05`.
 
 ## 11. Último checkpoint confirmado
 Ver `git log -1` na branch `claude/lucid-gates-kxdqwh` (o hash exato está em `docs/STATUS_DO_PROJETO.md`).

@@ -28,12 +28,16 @@ Voz WinRT (vozes OneCore) como padrão; fallback de TTS em tempo de execução; 
 digitadas; lembretes/temporizadores persistentes (`set_reminder`, `list_reminders`, `cancel_reminder`) com aviso falado;
 `weather` (Open-Meteo, sem chave); leitura de PDF (pypdf opcional)/DOCX/ODT; fala sintetizada frase a frase; cartões de
 clima/lembretes na UI; barge-in opcional (`[activation] barge_in`); painel "Sistema" (⚙) com diagnóstico ao vivo e ajustes
-(falar/silenciar, barge-in; "salvar como padrão" grava só essas chaves em `data/ui_overrides.json`); roteador offline preserva acentos; 57 testes.
+(falar/silenciar, barge-in; "salvar como padrão" grava só essas chaves em `data/ui_overrides.json`); roteador offline
+preserva acentos; `window_control`, `screenshot`, `daily_briefing`; histórico de conversas na gaveta Memória;
+`scripts/doctor.py` e `scripts/create_shortcut.py`; ícone próprio; correção do alvo de "feche o aplicativo atual"; 57 testes.
 
 ## Próximas tarefas
-1. Validar no Windows (checklist em `HANDOFF_CODEX.md` §10).
-2. Voz definitiva (ElevenLabs/Kokoro) e nome definitivo.
-3. Validar barge-in com fone; PyInstaller.
+1. **Próxima tarefa exata:** no Windows, rodar `scripts\install_windows.bat` → `python scripts\doctor.py` → corrigir
+   cada falha apontada → `python -m sexta` e percorrer o checklist de `HANDOFF_CODEX.md` §10.
+2. Decisões do usuário: voz definitiva (ElevenLabs/Kokoro) e nome definitivo.
+3. Validar barge-in com fone; falar enquanto o LLM ainda gera (hoje fala após a resposta completa, frase a frase);
+   PyInstaller.
 
 ## Último commit
 Ver `git log -1` (atualizado a cada checkpoint).
