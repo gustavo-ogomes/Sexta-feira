@@ -35,4 +35,6 @@
   adicionada à mão é ignorada ao carregar — o painel não consegue, por exemplo, ligar `allow_admin`).
 - `daily_briefing` ("resumo do dia"): tempo + lembretes de hoje + 3 manchetes, com cartão na interface.
 - Código verificado também com `python3.11 -m compileall` (versão mínima suportada).
+- `scripts/doctor.py`: diagnóstico somente leitura (Python, dependências, microfone, Vosk, Whisper, vozes, Ollama,
+  pastas, Spotify), chamado ao fim do instalador. Chips de IA/voz abrem o painel Sistema; botão "conectar Spotify".
 - 55 testes automatizados passando.

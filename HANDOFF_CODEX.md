@@ -63,7 +63,7 @@ Ver tabela completa em `docs/05_TESTES_E_LIMITACOES.md` (✅ testado aqui / 🟡
 4. Modelo local (qwen3:8b × qwen3:4b) conforme a RAM do PC.
 
 ## 10. Primeira tarefa do Codex
-Rodar no Windows: `scripts\install_windows.bat`, `ollama pull qwen3:8b`, `python -m sexta`, e percorrer o
+Rodar no Windows: `scripts\install_windows.bat`, `ollama pull qwen3:8b`, `python scripts\doctor.py`, `python -m sexta`, e percorrer o
 checklist abaixo, corrigindo o que falhar (prioridade: janela/bandeja → microfone/wake word → SAPI → apps → notícias reais):
 1. Janela abre, animação de boot, chips de status corretos; ✕ oculta na bandeja; Ctrl+Alt+Espaço reabre.
 2. "Sexta-feira, hora de trabalhar" ativa; depois "Sexta-feira" sozinho ativa.

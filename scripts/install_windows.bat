@@ -8,6 +8,8 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt || (echo Falha ao instalar dependencias. && pause && exit /b 1)
 python scripts\download_models.py vosk
 echo.
+python scripts\doctor.py
+echo.
 echo Instalado. Opcional: instale o Ollama (https://ollama.com) e rode:  ollama pull qwen3:8b
 echo Para iniciar: scripts\run_windows.bat
 pause
