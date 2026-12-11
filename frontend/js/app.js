@@ -28,6 +28,7 @@ function applyTheme(name) {
   const sel = $("#set-theme"); if (sel) sel.value = name;
 }
 applyTheme(localStorage.getItem("sexta.theme") || "ciano");
+document.body.classList.toggle("lowfx", localStorage.getItem("sexta.lowfx") === "1");
 const link = new Link();
 const ui = { state: "booting", streaming: null, voice: {}, layout: "conversation", confirmTimer: null, captionTimer: null };
 
@@ -265,6 +266,8 @@ $("#sys-close").onclick = () => { $("#sysdrawer").hidden = true; };
 $("#set-speech").onchange = (e) => link.send("ui.setting", { key: "speech", value: e.target.checked });
 $("#sys-save").onclick = () => link.send("ui.setting", { key: "speech", value: $("#set-speech").checked, persist: true });
 $("#set-theme").onchange = (e) => applyTheme(e.target.value);
+$("#set-lowfx").checked = document.body.classList.contains("lowfx");
+$("#set-lowfx").onchange = (e) => { document.body.classList.toggle("lowfx", e.target.checked); localStorage.setItem("sexta.lowfx", e.target.checked ? "1" : "0"); };
 $("#set-barge").onchange = (e) => link.send("ui.setting", { key: "barge_in", value: e.target.checked });
 link.on("status", (d) => {
   $("#set-speech").checked = d.settings.speech; $("#set-barge").checked = d.settings.barge_in;
