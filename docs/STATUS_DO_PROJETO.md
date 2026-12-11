@@ -11,24 +11,28 @@
 ## Funcionalidades implementadas
 Interface cinematográfica (núcleo animado com 9 estados, boot, chat, telemetria, notícias em cartões, confirmação,
 memória/auditoria, modo compacto) · orquestrador com ativação em 2 fases e interrupção · agente com tool calling e
-fallback de provedores (Ollama → OpenAI-compat → offline) · memória SQLite/FTS5 · permissões por risco · 32 ferramentas
-(sistema, apps, arquivos, web, notícias, Spotify, memória, UI) · voz (Vosk/openWakeWord/faster-whisper/VAD) ·
-TTS (SAPI/Piper/Kokoro/ElevenLabs desligado + efeitos) · casca desktop (pywebview, bandeja, atalho) · 43 testes.
+fallback de provedores (Ollama → OpenAI-compat → offline) · memória SQLite/FTS5 · permissões por risco · 36 ferramentas
+(sistema, apps, arquivos incl. leitura de PDF/DOCX/ODT, web, notícias, Spotify, memória, UI, lembretes/temporizadores,
+previsão do tempo Open-Meteo) · voz (Vosk/openWakeWord/faster-whisper/VAD) · TTS (WinRT padrão → SAPI → nulo; Piper/Kokoro;
+ElevenLabs desligado; efeitos; fala frase a frase com fallback em tempo de execução) · casca desktop (pywebview, bandeja,
+atalho) · 51 testes.
 
 ## Em desenvolvimento / pendente
-Validação no Windows (tudo marcado 🟡 em `docs/05`) · barge-in · streaming de TTS · leitura de PDF/DOCX · empacotamento.
+Validação no Windows (tudo marcado 🟡 em `docs/05`) · barge-in · painel de configurações · empacotamento (PyInstaller).
 
 ## Problemas conhecidos
 Ver `docs/05_TESTES_E_LIMITACOES.md` → "Limitações conhecidas".
 
 ## Alterações desde o último checkpoint
-Testes (43), documentação final (README, HANDOFF, 05, VOZ, SPOTIFY), scripts Windows, download de modelos,
-verificação de feeds, requirements.
+Voz WinRT (vozes OneCore) como padrão; fallback de TTS em tempo de execução; wake word volta a escutar após respostas
+digitadas; lembretes/temporizadores persistentes (`set_reminder`, `list_reminders`, `cancel_reminder`) com aviso falado;
+`weather` (Open-Meteo, sem chave); leitura de PDF (pypdf opcional)/DOCX/ODT; fala sintetizada frase a frase; cartões de
+clima/lembretes na UI; 51 testes.
 
 ## Próximas tarefas
 1. Validar no Windows (checklist em `HANDOFF_CODEX.md` §10).
 2. Voz definitiva (ElevenLabs/Kokoro) e nome definitivo.
-3. Barge-in e TTS por frase; leitura de PDF; PyInstaller.
+3. Barge-in (interromper a fala dizendo o nome); painel de configurações na UI; PyInstaller.
 
 ## Último commit
 Ver `git log -1` (atualizado a cada checkpoint).

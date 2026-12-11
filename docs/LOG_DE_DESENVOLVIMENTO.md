@@ -21,3 +21,9 @@
 - Correções: masonry com altura colapsada (`align-items: start`), CSP bloqueando imagens http, normalização de
   hífen no roteador offline, disco "C" fora do Windows.
 - 43 testes automatizados passando.
+- Voz WinRT (vozes neurais/OneCore do Windows) como padrão, SAPI como reserva; troca automática de provedor se a
+  síntese falhar; fala sintetizada frase a frase (o próximo trecho é gerado enquanto o atual toca).
+- Lembretes/temporizadores persistentes no SQLite com aviso falado; previsão do tempo via Open-Meteo (gratuito, sem
+  chave); leitura de PDF (pypdf, opcional), DOCX e ODT (só texto, nunca macros; proteção contra zip bomb).
+- Correção: roteador offline confundia "lembre-me às 15:30" com memória.
+- 51 testes automatizados passando.

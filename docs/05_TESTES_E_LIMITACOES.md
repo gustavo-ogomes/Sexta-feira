@@ -30,8 +30,12 @@ Por isso cada item abaixo diz **como** foi verificado.
 | Wake word Vosk (gramática) / openWakeWord | 🟡 | modelos não baixáveis aqui |
 | STT faster-whisper / Vosk | 🟡 | idem |
 | TTS: cadeia de efeitos + envelope | ✅ | pytest |
-| TTS: SAPI / Piper / Kokoro / ElevenLabs | 🟡 | só Windows/modelos; **ElevenLabs desativado por padrão e nunca chamado** |
+| TTS: fallback de provedor em tempo de execução; fala frase a frase com interrupção | ✅ | pytest com provedores falsos |
+| TTS: WinRT (OneCore) / SAPI / Piper / Kokoro / ElevenLabs | 🟡 | só Windows/modelos; **ElevenLabs desativado por padrão e nunca chamado** |
 | Fala pela interface (WAV + envelope quando não há saída local) | ✅ caminho de código / 🟡 áudio | |
+| Lembretes/temporizadores persistentes (disparo, cancelamento, roteador offline) | ✅ | pytest |
+| Previsão do tempo (Open-Meteo) | 🟡 | sem rede externa aqui; caminho sem cidade em pytest |
+| Leitura de DOCX/ODT / PDF (pypdf) | ✅ DOCX/ODT / 🟡 PDF com texto | pytest; PDF só testado com página em branco |
 | Janela pywebview, bandeja, atalho global, autostart | 🟡 | só Windows |
 
 ## Desempenho (estimado, a medir no Windows)

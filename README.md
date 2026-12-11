@@ -2,7 +2,7 @@
 
 Assistente de desktop com interface cinematográfica, núcleo animado, ativação por voz, IA intercambiável
 (local via Ollama ou APIs compatíveis), memória persistente, notícias, pesquisa na web, automação segura do
-Windows e Spotify. Tudo com tecnologias gratuitas. Nome interno: **SEXTA-FEIRA** (proposta definitiva:
+Windows, Spotify, lembretes e previsão do tempo. Tudo com tecnologias gratuitas. Nome interno: **SEXTA-FEIRA** (proposta definitiva:
 **ASTÉRIA**, ver `docs/04_IDENTIDADE_E_DESIGN.md`).
 
 > Estado atual e o que funciona de verdade: `docs/STATUS_DO_PROJETO.md` e `docs/05_TESTES_E_LIMITACOES.md`.

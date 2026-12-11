@@ -16,6 +16,8 @@ trocar de motor. Parâmetros em `[tts.fx]`. `Speaker` cuida de fila, interrupç�
 - Piper: `pip install piper-tts` → `python scripts/download_models.py piper` → `[tts] provider = "piper"`.
 - Kokoro: `pip install kokoro-onnx` → `python scripts/download_models.py kokoro` → `provider = "kokoro"`,
   `voice = "pf_dora"` (feminina) ou `"pm_alex"` (masculina).
+- WinRT (padrão): usa as vozes modernas do Windows (Configurações → Hora e idioma → Fala), inclusive as que o SAPI
+  não enxerga. `voice = "Francisca"` ou parte do nome; vazio = primeira voz pt-BR.
 - SAPI: `voice = "Maria"` (ou parte do nome de qualquer voz instalada no Windows).
 
 ## ElevenLabs (amanhã, com créditos)

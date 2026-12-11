@@ -46,8 +46,9 @@ Ver tabela completa em `docs/05_TESTES_E_LIMITACOES.md` (✅ testado aqui / 🟡
 - Nada foi executado em Windows real: janela pywebview, bandeja, atalho, SAPI, Win32 (abrir/fechar apps, mídia),
   microfone, Vosk/Whisper, Spotify e feeds reais estão implementados mas **não validados**.
 - Sem Ollama real: o protocolo foi testado contra um servidor falso.
-- Barge-in (interromper a fala por voz) não implementado; TTS não faz streaming por frase.
-- Leitura de PDF/DOCX em `read_file` não implementada (só texto).
+- Barge-in (interromper a fala por voz) não implementado (a fala já é sintetizada frase a frase e o botão/atalho Parar
+  interrompe na hora).
+- Previsão do tempo (Open-Meteo) e lembretes testados só com dados locais/sem rede externa.
 - Sem empacotamento (PyInstaller) e sem instalador.
 
 ## 8. Problemas encontrados
@@ -66,9 +67,10 @@ Rodar no Windows: `scripts\install_windows.bat`, `ollama pull qwen3:8b`, `python
 checklist abaixo, corrigindo o que falhar (prioridade: janela/bandeja → microfone/wake word → SAPI → apps → notícias reais):
 1. Janela abre, animação de boot, chips de status corretos; ✕ oculta na bandeja; Ctrl+Alt+Espaço reabre.
 2. "Sexta-feira, hora de trabalhar" ativa; depois "Sexta-feira" sozinho ativa.
-3. "Abra o Spotify", "Coloque Highway to Hell", "Mostre quanto espaço tenho no disco C", "Feche o aplicativo que está aberto" (deve pedir confirmação).
-4. "Mostre as notícias" com feeds reais (`python scripts/check_feeds.py` antes; corrigir URLs quebradas em `config/default.toml`).
-5. Medir CPU em standby e com a UI aberta; registrar em `docs/05`.
+3. "Me lembre em 1 minuto de testar" (aviso falado), "Como está o tempo em São Paulo?".
+4. "Abra o Spotify", "Coloque Highway to Hell", "Mostre quanto espaço tenho no disco C", "Feche o aplicativo que está aberto" (deve pedir confirmação).
+5. "Mostre as notícias" com feeds reais (`python scripts/check_feeds.py` antes; corrigir URLs quebradas em `config/default.toml`).
+6. Medir CPU em standby e com a UI aberta; registrar em `docs/05`.
 
 ## 11. Último checkpoint confirmado
 Ver `git log -1` na branch `claude/lucid-gates-kxdqwh` (o hash exato está em `docs/STATUS_DO_PROJETO.md`).
