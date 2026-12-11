@@ -159,7 +159,7 @@ class Weather(Tool):
             async with aiohttp.ClientSession() as s:
                 async with s.get("https://geocoding-api.open-meteo.com/v1/search",
                                  params={"name": city, "count": "1", "language": "pt", "format": "json"},
-                                 timeout=aiohttp.ClientTimeout(total=10)) as r:
+                                 timeout=aiohttp.ClientTimeout(total=6)) as r:
                     geo = (await r.json()).get("results") or []
                 if not geo:
                     return ToolResult(False, f"Não encontrei a cidade '{city}'.")
@@ -168,7 +168,7 @@ class Weather(Tool):
                         "latitude": g["latitude"], "longitude": g["longitude"], "timezone": "auto",
                         "current": "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m",
                         "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
-                        "forecast_days": str(args.days)}, timeout=aiohttp.ClientTimeout(total=10)) as r:
+                        "forecast_days": str(args.days)}, timeout=aiohttp.ClientTimeout(total=6)) as r:
                     data = await r.json()
         except (aiohttp.ClientError, asyncio.TimeoutError) as e:
             return ToolResult(False, f"Serviço de previsão indisponível: {e or 'tempo esgotado'}")
