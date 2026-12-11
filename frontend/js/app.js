@@ -28,7 +28,8 @@ function applyTheme(name) {
   scene.setTheme(name); document.body.dataset.theme = name; localStorage.setItem("sexta.theme", name);
   const sel = $("#set-theme"); if (sel) sel.value = name;
 }
-applyTheme(localStorage.getItem("sexta.theme") || "ciano");
+applyTheme(localStorage.getItem("sexta.theme") || "azul");
+scene.setStyle(localStorage.getItem("sexta.orb") || "fios");
 document.body.classList.toggle("lowfx", localStorage.getItem("sexta.lowfx") === "1");
 const link = new Link();
 const ui = { state: "booting", streaming: null, voice: {}, layout: "conversation", confirmTimer: null, captionTimer: null };
@@ -231,6 +232,7 @@ link.on("news.briefing", (d) => {
   if (d.stage === "start") { setLayout("briefing"); briefing.start(d.items || []); }
   else if (d.stage === "end") { if (d.items && !d.items.length) setLayout("conversation"); else briefing.end(); }
 });
+link.on("brief.loading", (d) => { setLayout("briefing"); briefing.loading(d); });
 link.on("news.focus", (d) => { if (!briefing.active) setLayout("briefing"); briefing.focus(d.id); });
 link.on("news.progress", (d) => { if (d.stage === "start") news.start(d.feeds); else news.feed(d); });
 link.on("news.item", (d) => news.upsert(d));
@@ -285,6 +287,8 @@ $("#sys-close").onclick = () => { $("#sysdrawer").hidden = true; };
 $("#set-speech").onchange = (e) => link.send("ui.setting", { key: "speech", value: e.target.checked });
 $("#sys-save").onclick = () => link.send("ui.setting", { key: "speech", value: $("#set-speech").checked, persist: true });
 $("#set-theme").onchange = (e) => applyTheme(e.target.value);
+$("#set-orb").value = localStorage.getItem("sexta.orb") || "fios";
+$("#set-orb").onchange = (e) => { scene.setStyle(e.target.value); localStorage.setItem("sexta.orb", e.target.value); };
 $("#set-lowfx").checked = document.body.classList.contains("lowfx");
 $("#set-sfx").checked = localStorage.getItem("sexta.sfx") !== "0";
 $("#set-sfx").onchange = (e) => { sfx.set(e.target.checked); if (e.target.checked) sfx.play("confirm"); };
@@ -429,7 +433,7 @@ addEventListener("keydown", (e) => {
 const brainEl = $("#brain");
 const brain = new BrainMap($("#brain-canvas"), { onSelect: (n) => showNeuron(n) });
 let skillsCache = [];
-function themeRGB() { return THEMES[document.body.dataset.theme] || THEMES.ciano; }
+function themeRGB() { return THEMES[document.body.dataset.theme] || THEMES.azul; }
 function openBrain(highlight = []) {
   brainEl.hidden = false; brain.setColor(themeRGB());
   $("#brain-counts").textContent = "sincronizando cérebro…"; $("#brain-info").hidden = true;

@@ -223,4 +223,21 @@ class DailyBriefing(Tool):
                           display=card, untrusted=bool(top))
 
 
-TOOLS = [SetReminder(), ListReminders(), CancelReminder(), Weather(), DailyBriefing()]
+class MorningArgs(Args):
+    news_count: int = Field(4, ge=1, le=8, description="Quantas notícias incluir")
+
+
+class MorningBriefing(Tool):
+    name = "morning_briefing"
+    description = ("Briefing apresentado na tela e narrado, cartão a cartão: agenda de hoje, clima, o que pede "
+                   "atenção, mercado e principais notícias com foto. Use para 'bom dia', 'me atualize', 'briefing'.")
+    Args = MorningArgs
+
+    async def run(self, args: MorningArgs, ctx: ToolContext) -> ToolResult:
+        if ctx.turn is None:
+            return ToolResult(False, "O briefing visual só pode ser apresentado durante uma conversa.")
+        ctx.turn.followup["morning"] = {"news_count": args.news_count}
+        return ToolResult(True, "Briefing em preparação: agenda, clima, mercado e notícias serão apresentados na tela.")
+
+
+TOOLS = [SetReminder(), ListReminders(), CancelReminder(), Weather(), DailyBriefing(), MorningBriefing()]

@@ -237,6 +237,10 @@ class Orchestrator:
             if reply.startswith(early.spoken):
                 rest = reply[len(early.spoken):]
                 limit = max(0, limit - len(early.spoken))
+        if turn.followup.get("morning") is not None:
+            await self.morning(**turn.followup["morning"])
+            await self.after_reply(turn.source)
+            return
         if turn.followup.get("present_news") is not None:
             if rest.strip() and limit:
                 if not await self.say(speakable(rest, 160), kind="reply", show=False):
@@ -250,7 +254,7 @@ class Orchestrator:
 
     async def _briefing_task(self, turn: Turn, opts: dict) -> None:
         try:
-            await self.present_news(**opts)
+            await (self.present_news(**opts) if opts else self.morning())
         except Exception:  # noqa: BLE001
             log.exception("Falha na apresentação das notícias")
             await self.error("Não consegui apresentar as notícias agora.")
@@ -259,6 +263,14 @@ class Orchestrator:
 
     async def read_news_item(self, item_id: str) -> None:
         """Releitura de uma notícia escolhida na apresentação (clique numa janela lateral)."""
+        card = getattr(self, "_brief_cards", {}).get(item_id)
+        if card is not None:
+            if self.busy():
+                await self.stop(silent=True)
+            await self.bus.publish("news.focus", {"id": item_id})
+            await self.say(card["speech"], kind="news", show=False)
+            await self.set_state(S.AWAITING)
+            return
         news = self.services.get("news")
         items = news.last_result if news else []
         idx = next((i for i, it in enumerate(items) if it.id == item_id), -1)
@@ -276,6 +288,38 @@ class Orchestrator:
                 await self.after_reply("text")
 
         self._task = asyncio.get_running_loop().create_task(run())
+
+    async def morning(self, news_count: int = 4) -> bool:
+        """Rotina de "bom dia": cartões passam pelo centro enquanto são narrados (agenda, clima, o que pede atenção,
+        mercado, notícias com foto) e depois se alinham numa fileira, deixando o centro livre."""
+        from .briefing_cards import build_cards
+        await self.bus.publish("ui.layout", {"mode": "briefing"})
+        await self.bus.publish("brief.loading", {"title": "Atualizando o radar de notícias…",
+                                                 "subtitle": "Consolidando agenda, clima, mercado e manchetes para o seu briefing.",
+                                                 "steps": ["agenda", "clima", "mercado", "notícias"]})
+        await self.set_state(S.SEARCHING, "morning")
+        from .persona import period
+        greet = {"manha": "Bom dia", "tarde": "Boa tarde", "noite": "Boa noite", "madrugada": "Olá"}[period(dt.datetime.now())]
+        greet = f"{greet}, {self.persona.title}. Um instante, estou reunindo o seu briefing."
+        speak_task = asyncio.create_task(self.say(greet, kind="news", show=False))
+        cards = await build_cards(self.settings, self.services, self.persona, news_count)
+        await speak_task
+        if not cards:
+            await self.bus.publish("news.briefing", {"stage": "end", "items": []})
+            await self.say(f"Não consegui reunir informações agora, {self.persona.title}.", kind="news")
+            return False
+        await self.bus.publish("news.briefing", {"stage": "start", "items": [c["item"] for c in cards]})
+        self._brief_cards = {c["item"]["id"]: c for c in cards}
+        completed = True
+        for idx, c in enumerate(cards):
+            await self.bus.publish("news.focus", {"id": c["item"]["id"], "index": idx, "total": len(cards)})
+            if not await self.say(c["speech"], kind="news", show=False):
+                completed = False
+                break
+        await self.bus.publish("news.briefing", {"stage": "end", "completed": completed})
+        if completed:
+            await self.say(f"É isso por agora, {self.persona.title}. O radar continua de olho.", kind="news", show=False)
+        return completed
 
     async def present_news(self, categories: list[str] | None = None, count: int = 5) -> bool:
         """Apresentação guiada: cada notícia vai ao centro da tela enquanto é narrada; as já narradas se

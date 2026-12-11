@@ -6,6 +6,8 @@ from sexta.brain.providers.offline import route
 CASES = [
     ("que horas são", "get_datetime", {}),
     ("como está o sistema", "system_info", {}),
+    ("bom dia", "morning_briefing", {}),
+    ("me atualize", "morning_briefing", {}),
     ("cotação do dólar e do bitcoin", "market_quote", {"symbols": ["dolar", "bitcoin"]}),
     ("quanto está a petr4", "market_quote", {"symbols": ["petr4"]}),
     ("como está a bolsa hoje", "market_overview", {}),

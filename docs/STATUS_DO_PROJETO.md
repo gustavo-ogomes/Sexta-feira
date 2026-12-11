@@ -51,6 +51,9 @@ antecipada e pausas naturais; bancada `scripts/voice_check.py`; estudo com saíd
 Banco Central), radar sempre ligado com avisos ilustrados, 13 feeds novos, núcleo com 14 anéis animados,
 catálogo de funções (`docs/06`); 112 testes. Pendente: validar mercado e feeds ao vivo no PC.
 
+**Sessão 04 (cont.):** visual azul com grade, núcleo de fios de energia, rotina de "bom dia" com cartões narrados em
+fileira; 115 testes.
+
 ## Próximas tarefas
 1. **Próxima tarefa exata:** no Windows, rodar `scripts\install_windows.bat` → `python scripts\doctor.py` → corrigir
    cada falha apontada → `python scripts\news_live_test.py` (notícias reais + capturas em `medias/`) →

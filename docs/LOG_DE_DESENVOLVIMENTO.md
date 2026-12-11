@@ -95,3 +95,6 @@
   `radar_status`; rotas offline (cotação, bolsa, Selic, novidades); notícias personalizadas pela afinidade;
   13 feeds de mercado, IA e tecnologia; toasts com foto; cartão de cotações; 14 anéis animados no núcleo;
   `docs/06_CATALOGO_DE_FUNCOES.md`. 112 testes. Rede do contêiner bloqueia as fontes: validação ao vivo no PC.
+- **Sessão 04 (cont.):** a partir do vídeo de referência do usuário: tema azul com grade, núcleo de fios de
+  energia, rotina de bom dia (`morning_briefing`) com cartões de agenda, clima, atenção, mercado e notícias que
+  passam pelo centro e se alinham numa fileira; 115 testes.

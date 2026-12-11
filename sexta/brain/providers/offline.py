@@ -53,7 +53,9 @@ def route(text: str) -> ToolCall | None:
         n = int(m.group(1))
         return ToolCall("set_reminder", {"in_minutes": n if m.group(2).startswith("min") else max(1, n) / 60,
                                          "text": "o temporizador terminou"})
-    if re.search(r"\b(resumo do dia|briefing|como esta (o )?meu dia|o que tenho (para|pra) hoje)\b", t):
+    if re.match(r"(bom dia|boa tarde|boa noite)(,? (sexta|sexta feira))?$", t) or re.search(r"\b(me atualiz[ae]|briefing)\b", t):
+        return ToolCall("morning_briefing", {})
+    if re.search(r"\b(resumo do dia|como esta (o )?meu dia|o que tenho (para|pra) hoje)\b", t):
         return ToolCall("daily_briefing", {})
     if re.search(r"\b(mapa neural|seu cerebro|teu cerebro|mapa mental|seus neuronios)\b", t):
         return ToolCall("show_brain_map", {})
@@ -158,6 +160,8 @@ def summarize_tool_result(name: str, content: str) -> str:
         return content[:300]
     msg = payload.get("message", "")
     data = payload.get("data") or {}
+    if name == "morning_briefing":
+        return ""
     if name == "web_search" and data.get("results"):
         tops = "; ".join(r.get("title") or "" for r in data["results"][:3])
         return f"{msg} Principais: {tops}. Sem um modelo de linguagem não consigo resumir o conteúdo."

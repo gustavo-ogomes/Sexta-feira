@@ -24,28 +24,26 @@ export class Briefing {
 
   get active() { return !this.root.hidden; }
 
+  // Cartão de carregamento no centro (antes do briefing): título, subtítulo e etapas que acendem em sequência.
+  loading({ title, subtitle = "", steps = [] } = {}) {
+    this.root.hidden = false; this.done = false; this.cards = []; this.focusIdx = -1;
+    this.bar.innerHTML = ""; this.counter.textContent = ""; this.next.textContent = "";
+    this.stage.innerHTML = `<div class="bf-loading gwin focus"><div class="gw-cat">Briefing matinal</div><h3>${esc(title)}</h3>
+      <p>${esc(subtitle)}</p><div class="bf-steps">${steps.map((s, i) => `<span style="--i:${i}">${esc(s)}</span>`).join("")}</div></div>`;
+  }
+
   start(items) {
     this.root.hidden = false; this.done = false; this.focusIdx = -1;
     this.stage.innerHTML = ""; this.cards = [];
     this.bar.innerHTML = items.map(() => "<i></i>").join("");
     items.forEach((it, i) => {
       const el = document.createElement("article");
-      el.className = "gwin queued" + (it.image ? "" : " noimg"); el.dataset.link = it.link || ""; el.dataset.id = it.id;
+      const kind = it.kind || "noticia";
+      el.className = `gwin queued k-${kind}` + (kind === "noticia" && !it.image ? " noimg" : kind !== "noticia" ? " noimg" : "");
+      el.dataset.link = it.link || ""; el.dataset.id = it.id;
       el.title = "Clique para ouvir de novo"; el.style.setProperty("--d", `${i * 40}ms`);
-      const pub = fmtDate(it.published);
-      const img = it.image ? `<div class="gw-img" style="background-image:url('${esc(it.image)}')"></div>` : `<div class="gw-img none"></div>`;
       el.innerHTML = `<span class="gw-corner tl"></span><span class="gw-corner br"></span><span class="gw-sheen"></span>
-        <div class="gw-num">${String(i + 1).padStart(2, "0")}</div>
-        ${img}
-        <div class="gw-body">
-          <div class="gw-cat">${esc(it.category_label || it.category)}${it.sources_count > 1 ? ` · ${it.sources_count} fontes` : ""}</div>
-          <h3>${esc(it.title)}</h3>
-          ${it.summary ? `<p>${esc(it.summary)}</p>` : ""}
-          <div class="gw-src"><b>${esc(it.source)}</b>
-            <span>Publicado ${pub ? `${pub} · ${ago(it.age_hours)}` : "em data desconhecida"}</span>
-            <span>Acontecimento: ${it.event_date ? new Date(it.event_date + "T12:00:00").toLocaleDateString("pt-BR") : "não informado"}</span></div>
-          ${it.extra?.also?.length ? `<div class="gw-also">Também em ${esc(it.extra.also.slice(0, 4).join(", "))}</div>` : ""}
-        </div>`;
+        <div class="gw-num">${String(i + 1).padStart(2, "0")}</div>${renderCard(it)}`;
       const probe = el.querySelector(".gw-img[style]");
       if (probe) { const im = new Image(); im.onerror = () => { probe.className = "gw-img none"; probe.removeAttribute("style"); el.classList.add("noimg"); this.place(); }; im.src = it.image; }
       this.stage.append(el); this.cards.push({ el, it });
@@ -68,7 +66,7 @@ export class Briefing {
     [...this.bar.children].forEach((b, k) => { b.className = k < i ? "done" : k === i ? "on" : ""; });
     this.counter.textContent = `${String(i + 1).padStart(2, "0")} / ${String(this.cards.length).padStart(2, "0")}`;
     const nx = this.cards[i + 1];
-    this.next.innerHTML = nx ? `<span>a seguir</span> ${esc(nx.it.title)}` : "";
+    this.next.innerHTML = nx ? `<span>a seguir</span> ${esc(nx.it.kind && nx.it.kind !== "noticia" ? nx.it.category_label : nx.it.title)}` : "";
     this.place();
   }
 
@@ -82,28 +80,30 @@ export class Briefing {
 
   close() { this.root.hidden = true; this.stage.innerHTML = ""; this.cards = []; }
 
-  // Geometria: centro reservado à notícia em foco; janelas acomodadas em duas colunas laterais (esquerda/direita
-  // alternadas, de cima para baixo). No fim, todas ficam nas laterais e o centro permanece livre.
+  // Geometria: o cartão narrado fica no centro (sobre o núcleo); os já apresentados se alinham numa fileira logo
+  // abaixo. No fim, todos formam uma fileira no meio da tela e o centro do núcleo volta a ficar livre.
   place() {
     if (!this.cards.length) return;
     const W = this.stage.clientWidth, H = this.stage.clientHeight, pad = 18, gap = 14;
     const narrow = W < 980;
-    const cw = narrow ? W - pad * 2 : Math.min(760, W * 0.5), ch = narrow ? Math.min(H * 0.62, 520) : Math.min(H - 120, 560);
-    const cx = (W - cw) / 2, cy = narrow ? H - ch - pad : Math.max(pad, (H - ch) / 2 - 6);
+    const cw = narrow ? W - pad * 2 : Math.min(640, W * 0.44), ch = narrow ? Math.min(H * 0.55, 480) : Math.min(H * 0.56, 470);
+    const cx = (W - cw) / 2, cy = narrow ? pad : Math.max(pad, H * 0.36 - ch / 2);
     const docked = this.cards.filter((c) => c.el.classList.contains("docked"));
-    const rows = Math.max(3, Math.ceil(docked.length / 2));
-    const sw = narrow ? (W - pad * 2 - gap) / 2 : Math.min(330, (W - cw) / 2 - pad - 28);
-    const sh = narrow ? 92 : Math.min(172, (H - pad * 2 - gap * (rows - 1)) / rows);
-    docked.forEach((c, k) => {
-      const col = k % 2, row = Math.floor(k / 2);
-      let x, y;
-      if (narrow) { x = pad + col * (sw + gap); y = pad + row * (sh + gap); }
-      else { x = col === 0 ? pad : W - pad - sw; y = pad + row * (sh + gap); }
-      this.set(c.el, x, y, sw, sh, sh < 120 || narrow ? "mini" : "compact");
+    const sw = narrow ? (W - pad * 2 - gap) / 2 : Math.min(250, (W - pad * 2) / 6 - gap), sh = narrow ? 96 : 178;
+    const perRow = Math.max(1, Math.floor((W - pad * 2 + gap) / (sw + gap)));
+    const ending = this.done;
+    const shown = ending ? docked : docked.slice(-perRow);
+    docked.forEach((c) => { if (!shown.includes(c)) this.set(c.el, -sw - 40, cy + ch + gap * 2, sw, sh, "mini"); });
+    const rows = Math.ceil(shown.length / perRow);
+    const baseY = ending ? Math.max(pad, H * 0.55 - (rows * (sh + gap)) / 2) : Math.min(H - sh - pad, cy + ch + gap * 2);
+    shown.forEach((c, k) => {
+      const row = Math.floor(k / perRow), inRow = Math.min(perRow, shown.length - row * perRow), col = k % perRow;
+      const x = (W - (inRow * sw + (inRow - 1) * gap)) / 2 + col * (sw + gap);
+      this.set(c.el, x, baseY + row * (sh + gap), sw, sh, narrow ? "mini" : "tile");
     });
     this.cards.forEach((c, k) => {
       if (c.el.classList.contains("focus")) this.set(c.el, cx, cy, cw, ch, "full");
-      else if (c.el.classList.contains("queued")) this.set(c.el, cx + cw * 0.15, H + 40 + (k - this.focusIdx) * 12, cw * 0.7, ch * 0.5, "compact");
+      else if (c.el.classList.contains("queued")) this.set(c.el, cx + cw * 0.15, H + 40 + (k - this.focusIdx) * 12, cw * 0.7, ch * 0.5, "tile");
     });
   }
 
@@ -115,14 +115,51 @@ export class Briefing {
       Object.assign(probe.style, { position: "absolute", visibility: "hidden", width: `${Math.round(w)}px`, height: "auto", flex: "none" });
       el.append(probe);
       const need = probe.scrollHeight + 6; probe.remove();
-      const imgH = el.classList.contains("noimg") ? 0 : Math.round(h * 0.44);
-      img.style.height = `${imgH}px`;
+      const imgH = el.classList.contains("noimg") || !img ? 0 : Math.round(h * 0.5);
+      if (img) img.style.height = `${imgH}px`;
       const fit = Math.min(h, imgH + need);
       y += (h - fit) / 2; h = fit;
     }
     el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
     el.style.width = `${Math.round(w)}px`; el.style.height = `${Math.round(h)}px`;
   }
+}
+
+const fmtN = (v, nd = 2) => Number(v).toLocaleString("pt-BR", { minimumFractionDigits: nd, maximumFractionDigits: nd });
+
+// Conteúdo de cada tipo de cartão (o "corpo" é medido para a altura do cartão em foco).
+function renderCard(it) {
+  const kind = it.kind || "noticia";
+  const head = `<div class="gw-cat">${esc(it.category_label || it.category || "")}</div><h3>${esc(it.title || "")}</h3>`;
+  if (kind === "agenda") {
+    const rows = (it.rows || []).map((r) => `<div class="gw-row"><b>${esc(r.hora)}</b><span>${esc(r.texto)}</span></div>`).join("");
+    return `<div class="gw-body">${head}${rows || `<div class="gw-empty"><i>▦</i>Nenhum compromisso registrado para hoje.</div>`}</div>`;
+  }
+  if (kind === "clima") {
+    const w = it.weather || {}, c = w.current || {}, d = (w.days || [])[0] || {};
+    return `<div class="gw-body">${head}<div class="gw-wx"><i>☀</i><b>${fmtN(c.temperature_2m ?? 0, 1)}°</b><span>${esc(d.condicao || "")}<br>sensação ${Math.round(c.apparent_temperature ?? 0)}°</span></div>
+      <div class="gw-row"><b>mín ${Math.round(d.min ?? 0)}° · máx ${Math.round(d.max ?? 0)}°</b><span>chuva ${d["chuva_%"] ?? "?"}% · vento ${c.wind_speed_10m ?? "?"} km/h</span></div>
+      <div class="gw-src"><span>fonte: ${esc(w.source || "Open-Meteo")}</span></div></div>`;
+  }
+  if (kind === "atencao") {
+    return `<div class="gw-body">${head}${(it.rows || []).map((r) => `<div class="gw-att"><b>${esc(r.titulo)}</b><span>${esc(r.texto)}</span></div>`).join("")}</div>`;
+  }
+  if (kind === "mercado") {
+    const q = (it.quotes || []).map((x) => `<div class="gw-row"><b>${esc(x.name)}</b><span>${fmtN(x.price)}${x.change_pct == null ? "" : ` <em class="${x.change_pct >= 0 ? "up" : "down"}">${x.change_pct >= 0 ? "▲" : "▼"} ${fmtN(Math.abs(x.change_pct))}%</em>`}</span></div>`).join("");
+    const s = it.indicators?.selic ? `<div class="gw-row"><b>Selic</b><span>${fmtN(it.indicators.selic.value)}% a.a.</span></div>` : "";
+    return `<div class="gw-body">${head}${q}${s}<div class="gw-src"><span>fonte: ${esc(it.source || "")}</span></div></div>`;
+  }
+  const pub = fmtDate(it.published);
+  const img = it.image ? `<div class="gw-img" style="background-image:url('${esc(it.image)}')"></div>` : `<div class="gw-img none"></div>`;
+  return `${img}<div class="gw-body">
+      <div class="gw-cat">${esc(it.category_label || it.category)}${it.sources_count > 1 ? ` · ${it.sources_count} fontes` : ""}</div>
+      <h3>${esc(it.title)}</h3>
+      ${it.summary ? `<p>${esc(it.summary)}</p>` : ""}
+      <div class="gw-src"><b>${esc(it.source)}</b>
+        <span>Publicado ${pub ? `${pub} · ${ago(it.age_hours)}` : "em data desconhecida"}</span>
+        <span>Acontecimento: ${it.event_date ? new Date(it.event_date + "T12:00:00").toLocaleDateString("pt-BR") : "não informado"}</span></div>
+      ${it.extra?.also?.length ? `<div class="gw-also">Também em ${esc(it.extra.also.slice(0, 4).join(", "))}</div>` : ""}
+    </div>`;
 }
 
 // Notificações flutuantes (vidro), empilhadas no canto superior direito; somem sozinhas.

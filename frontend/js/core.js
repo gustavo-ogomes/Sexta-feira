@@ -7,6 +7,7 @@ const TAU = Math.PI * 2;
 const GA = Math.PI * (3 - Math.sqrt(5));   // ângulo áureo (distribuição uniforme na esfera)
 
 export const THEMES = {
+  azul: [110, 185, 255],
   ciano: [65, 227, 255],
   ambar: [255, 168, 64],
   carmesim: [255, 64, 72],
@@ -94,6 +95,14 @@ export class CoreScene {
       [2.94, "blocks", 0.04, 60, 0.2], [3.08, "twin", 0.02, 0, 0.12],
     ];
     this.rings = RINGS.map(([r, kind, speed, n, a], i) => ({ r, kind, speed, n, a, rot: i * 0.7, seed: i * 1.37 }));
+    this.style = "fios"; this.blue = true; this.gridKey = "";
+    // Fios: laços fechados em planos inclinados, deformados por ondas lentas (cada um com ritmo próprio)
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    this.strands = Array.from({ length: 24 }, (_, i) => ({
+      ax: rnd(-1.4, 1.4), ay: rnd(0, TAU), r0: rnd(0.95, 1.2), amp: rnd(0.04, 0.12), f1: 2 + (i % 3), f2: 3 + (i % 4),
+      ph: rnd(0, TAU), sp: rnd(0.15, 0.45) * (i % 2 ? 1 : -1), spin: rnd(0.04, 0.16) * (i % 3 ? 1 : -1),
+      a: rnd(0.35, 0.8), w: rnd(0.7, 1.4), spark: Math.random() < 0.35 ? rnd(0, 1) : -1,
+    }));
     this.sprite = null; this.spriteKey = "";
     this.resize();
     addEventListener("resize", () => this.resize());
@@ -116,7 +125,9 @@ export class CoreScene {
     }));
   }
 
-  setTheme(name) { if (THEMES[name]) this.themeColor = THEMES[name]; }
+  setTheme(name) { if (THEMES[name]) { this.themeColor = THEMES[name]; this.blue = name === "azul"; this.gridKey = ""; } }
+  // "fios": núcleo de fios de energia entrelaçados · "geodesica": esfera de malha com coroa de anéis
+  setStyle(name) { this.style = name === "geodesica" ? "geodesica" : "fios"; }
   setState(s) {
     if (!STATES[s]) return;
     this.state = s;
@@ -125,7 +136,8 @@ export class CoreScene {
   setLevel(v) { this.levelTarget = Math.max(0, Math.min(1, v)); }
   setLayout(mode) {
     const small = this.w < 640;
-    if (mode === "briefing") this.layout = { x: 0.5, y: small ? 0.08 : (64 + 34) / this.h, scale: small ? 0.14 : 0.16 };
+    if (mode === "briefing") this.layout = this.style === "fios" && !small ? { x: 0.5, y: 0.4, scale: 1.15 }
+      : { x: 0.5, y: small ? 0.08 : (64 + 34) / this.h, scale: small ? 0.14 : 0.16 };
     else if (mode === "news") this.layout = { x: small ? 0.85 : 118 / this.w, y: small ? 0.09 : (64 + 84) / this.h, scale: small ? 0.22 : 0.34 };
     else if (small) this.layout = { x: 0.5, y: 0.27, scale: 0.62 };
     else this.layout = { x: 0.5, y: 0.45, scale: 1 };
@@ -169,6 +181,62 @@ export class CoreScene {
       this.sprite = s; this.spriteKey = key;
     }
     return this.sprite;
+  }
+
+  gridSprite() {
+    const key = `${this.w}x${this.h}`;
+    if (this.gridKey === key && this.grid) return this.grid;
+    const c = document.createElement("canvas"); c.width = this.w; c.height = this.h;
+    const q = c.getContext("2d"), step = 34;
+    q.strokeStyle = "rgba(160,205,255,0.13)"; q.lineWidth = 1;
+    q.beginPath();
+    for (let x = (this.w / 2) % step; x < this.w; x += step) { q.moveTo(x + 0.5, 0); q.lineTo(x + 0.5, this.h); }
+    for (let y = (this.h / 2) % step; y < this.h; y += step) { q.moveTo(0, y + 0.5); q.lineTo(this.w, y + 0.5); }
+    q.stroke();
+    q.strokeStyle = "rgba(180,220,255,0.2)"; q.beginPath();     // linhas mestras a cada 5 células
+    for (let x = (this.w / 2) % (step * 5); x < this.w; x += step * 5) { q.moveTo(x + 0.5, 0); q.lineTo(x + 0.5, this.h); }
+    for (let y = (this.h / 2) % (step * 5); y < this.h; y += step * 5) { q.moveTo(0, y + 0.5); q.lineTo(this.w, y + 0.5); }
+    q.stroke();
+    const v = q.createRadialGradient(this.w / 2, this.h / 2, Math.min(this.w, this.h) * 0.3, this.w / 2, this.h / 2, Math.max(this.w, this.h) * 0.75);
+    v.addColorStop(0, "rgba(4,10,40,0)"); v.addColorStop(1, "rgba(3,8,32,0.55)");
+    q.fillStyle = v; q.fillRect(0, 0, this.w, this.h);
+    this.grid = c; this.gridKey = key;
+    return c;
+  }
+
+  // Núcleo de fios de energia: ~28 laços fechados, cada um num plano inclinado que gira devagar e se deforma com
+  // ondas próprias; a voz (nível de áudio) faz os fios vibrarem. Dois traços por laço = brilho sem shadowBlur.
+  drawStrands(g, R, col, ease, energy, lvl, t, dt, motion) {
+    const N = 96, spread = this.p.spread * (0.3 + 0.7 * ease), act = 0.6 + this.p.speed * 0.7 + lvl * 1.4;
+    const light = mix(col, [235, 248, 255], 0.55);
+    for (const s of this.strands) {
+      s.ay += dt * s.spin * motion * act;
+      s.ph += dt * s.sp * motion * act;
+      const ca = Math.cos(s.ax), sa = Math.sin(s.ax), cb = Math.cos(s.ay), sb = Math.sin(s.ay);
+      const pts = new Float32Array(N * 2);
+      let zsum = 0;
+      for (let i = 0; i < N; i++) {
+        const th = (i / N) * TAU;
+        const rr = R * spread * s.r0 * (1 + s.amp * Math.sin(s.f1 * th + s.ph) + s.amp * 0.6 * Math.sin(s.f2 * th - s.ph * 1.3)
+          + lvl * 0.1 * Math.sin(7 * th + t * 9 + s.ph));
+        let x = Math.cos(th) * rr, y = Math.sin(th) * rr, z = s.amp * R * 0.6 * Math.sin(3 * th + s.ph);
+        const y1 = y * ca - z * sa, z1 = y * sa + z * ca;          // inclinação do plano
+        const x2 = x * cb + z1 * sb, z2 = -x * sb + z1 * cb;       // giro em torno do eixo vertical
+        const f = 3.4 / (3.4 - z2 / R * 0.5);
+        pts[i * 2] = x2 * f; pts[i * 2 + 1] = y1 * f * 0.92; zsum += z2;
+      }
+      const depth = 0.55 + 0.45 * Math.max(-1, Math.min(1, zsum / N / R + 0.5));
+      const a = s.a * depth * ease * (0.55 + 0.5 * energy);
+      const path = () => { g.beginPath(); g.moveTo(pts[0], pts[1]); for (let i = 1; i < N; i++) g.lineTo(pts[i * 2], pts[i * 2 + 1]); g.closePath(); };
+      path(); g.strokeStyle = rgba(col, a * 0.16); g.lineWidth = s.w * 4.2; g.stroke();
+      g.strokeStyle = rgba(light, a * 0.75); g.lineWidth = s.w; g.stroke();
+      if (s.spark >= 0) {                                          // centelha percorrendo o fio
+        s.spark = (s.spark + dt * 0.12 * act * motion) % 1;
+        const k = Math.floor(s.spark * N) * 2;
+        g.fillStyle = rgba(light, Math.min(1, a * 1.6)); g.beginPath(); g.arc(pts[k], pts[k + 1], 2, 0, TAU); g.fill();
+        g.fillStyle = rgba(col, a * 0.25); g.beginPath(); g.arc(pts[k], pts[k + 1], 7, 0, TAU); g.fill();
+      }
+    }
   }
 
   drawRings(g, R, col, ease, energy, t) {
@@ -269,8 +337,10 @@ export class CoreScene {
     const motion = this.reduce ? 0.35 : 1;
     // Fundo
     const bg = g.createRadialGradient(w * 0.5, h * 0.45, 0, w * 0.5, h * 0.45, Math.max(w, h) * 0.8);
-    bg.addColorStop(0, "#081521"); bg.addColorStop(0.55, "#040a12"); bg.addColorStop(1, "#020408");
+    if (this.blue) { bg.addColorStop(0, "#1844b8"); bg.addColorStop(0.5, "#0d2a86"); bg.addColorStop(1, "#06123f"); }
+    else { bg.addColorStop(0, "#081521"); bg.addColorStop(0.55, "#040a12"); bg.addColorStop(1, "#020408"); }
     g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    if (this.blue) g.drawImage(this.gridSprite(), 0, 0, w, h);
 
     const cx = this.pos.x * w, cy = this.pos.y * h;
     const R = Math.min(w, h) * 0.14 * this.pos.scale * (this.w < 640 ? 1.25 : 1);
@@ -304,6 +374,12 @@ export class CoreScene {
     const halo = g.createRadialGradient(0, 0, R * 0.1, 0, 0, R * (2.3 + lvl * 0.6));
     halo.addColorStop(0, rgba(col, 0.2 * energy * ease)); halo.addColorStop(0.4, rgba(col, 0.06 * energy * ease)); halo.addColorStop(1, rgba(col, 0));
     g.fillStyle = halo; g.beginPath(); g.arc(0, 0, R * 2.9, 0, TAU); g.fill();
+
+    if (this.style === "fios") {
+      this.drawStrands(g, R, col, ease, energy, lvl, t, dt, motion);
+      g.restore(); g.globalCompositeOperation = "source-over";
+      return;
+    }
 
     // ---------------------------------------------------------------- esfera neural
     this.yaw += dt * p.spin * motion * (1 + lvl * 0.8);

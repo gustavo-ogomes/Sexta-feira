@@ -92,3 +92,36 @@ async def test_radar_alerts_once_and_respects_quiet(memory, bus):
     assert got and got[0]["item"]["title"].startswith("OpenAI")
     assert await r.cycle(noon) == []                 # mesma notícia e mesma faixa de movimento: sem repetir
     assert _in_quiet(dt.datetime(2026, 12, 11, 23, 30), "23:00-07:00") and not _in_quiet(noon, "23:00-07:00")
+
+
+async def test_morning_cards_real_sources_only(memory):
+    """Cartões do bom-dia: agenda sempre; mercado e notícias só quando as fontes responderem."""
+    import time as _t
+
+    from sexta.core.briefing_cards import build_cards
+    from sexta.core.persona import Persona
+    from sexta.tools.productivity import ReminderScheduler
+
+    s = load_settings()
+    s.assistant.city = ""
+
+    class Market:
+        async def quotes(self, syms):
+            return [Quote("^BVSP", "Ibovespa", 158000.0, 0.5, "BRL", "", "Yahoo Finance", "")]
+
+        async def indicators(self):
+            return {}
+
+    class News:
+        last_result = [_item(1, "Nvidia anuncia chip"), _item(2, "Sem foto", img=False)]
+        last_fetch = _t.time()
+
+    rem = ReminderScheduler(memory, None)
+    services = {"reminders": rem, "market": Market(), "news": News()}
+    cards = await build_cards(s, services, Persona(s.assistant), news_count=2)
+    kinds = [c["item"]["kind"] for c in cards]
+    assert kinds == ["agenda", "mercado", "noticia", "noticia"]
+    assert "agenda de hoje está livre" in cards[0]["speech"]
+    assert "Ibovespa" in cards[1]["speech"]
+    services["market"] = None
+    assert [c["item"]["kind"] for c in await build_cards(s, services, Persona(s.assistant), 1)] == ["agenda", "noticia"]

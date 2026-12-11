@@ -23,7 +23,7 @@ elemento, logo ou interface da Marvel. Ela:
   texto;
 - conversa usando um **modelo de linguagem trocável**: Ollama local (padrão `qwen3:8b`), qualquer API compatível
   com OpenAI, ou um **modo offline** sem IA que entende comandos diretos;
-- **age no PC** por uma camada de ferramentas tipadas e auditadas (48 ferramentas): aplicativos, janelas,
+- **age no PC** por uma camada de ferramentas tipadas e auditadas (49 ferramentas): aplicativos, janelas,
   arquivos, sistema, mídia, volume, lembretes, clima, web, notícias, Spotify, memória e cérebro;
 - **pede autorização específica** para qualquer ação sensível, numa tela que mostra o arquivo ou aplicativo
   afetado, o local, a operação, as consequências e os botões Autorizar e Cancelar. A autorização expira e
@@ -50,7 +50,7 @@ desativado por padrão, com trava dupla. Nenhuma integração é simulada: o que
 indisponível, não como um resultado inventado.
 
 **Tamanho atual:** cerca de 7,6 mil linhas de Python em `sexta/` e cerca de 12 mil linhas somando backend,
-frontend, scripts, testes e configuração. **112 testes automatizados** passando (cerca de 9 s).
+frontend, scripts, testes e configuração. **115 testes automatizados** passando (cerca de 9 s).
 
 ---
 
@@ -299,7 +299,7 @@ sistema (`sexta/net.py`).
 
 ---
 
-## 5. Ferramentas (48) e níveis de risco
+## 5. Ferramentas (49) e níveis de risco
 
 | Grupo | Ferramentas (risco) |
 |---|---|
@@ -372,7 +372,7 @@ automáticas.
 
 ## 9. Qualidade: testes e medições
 
-### 9.1 Suíte automatizada (112 testes, cerca de 9 s): `python -m pytest`
+### 9.1 Suíte automatizada (115 testes, cerca de 9 s): `python -m pytest`
 
 | Arquivo | Cobre |
 |---|---|
@@ -461,6 +461,26 @@ automáticas.
   bloqueada). Os parsers foram testados com respostas no formato real. Validar no PC com
   `python scripts\news_live_test.py` e perguntando "como está a bolsa hoje".
 
+## 10-B. Visual "blueprint" e rotina de bom dia (referência em vídeo do usuário)
+
+- **Tema `azul`** (padrão): fundo azul royal com grade de planta técnica (sprite em cache, linhas mestras a
+  cada 5 células); vidro azul-marinho com borda luminosa. O tema `ciano escuro` continua disponível.
+- **Núcleo `fios`** (padrão): 24 laços de energia em planos inclinados, deformados por ondas lentas, com
+  centelhas percorrendo os fios. Eles vibram com o nível da voz. Os brilhos são feitos com dois traços, sem
+  `shadowBlur`. A opção "Esfera geodésica com anéis" continua em Configurações → Núcleo.
+- **Rotina de bom dia** (`morning_briefing`, gatilhos "bom dia", "me atualize", "briefing" ou "sim" na
+  saudação):
+  1. cartão central "Atualizando o radar de notícias…" com as etapas acendendo;
+  2. cartões narrados um a um no centro: agenda de hoje (ou "agenda livre"), clima, "Pedem sua atenção"
+     (lembretes atrasados e avisos de mercado do radar), mercado (lista de ativos e Selic) e notícias com foto;
+  3. os cartões já apresentados se alinham numa fileira embaixo; no fim, todos ficam em fileira e o centro fica
+     livre.
+- Clicar num cartão relê aquele cartão. Cartões de fontes que falharem são omitidos.
+- Arquivos: `sexta/core/briefing_cards.py` e `Orchestrator.morning`; `frontend/js/briefing.js` (`loading`,
+  `renderCard` por tipo, geometria em fileira); `core.js` (`drawStrands`, `gridSprite`).
+- E-mail ("Pedem sua atenção" no vídeo de referência): ainda não implementado. Planejado como IMAP somente
+  leitura (`docs/06`).
+
 ## 11. Histórico (resumo por sessão)
 
 | Sessão | Entregas |
@@ -468,6 +488,7 @@ automáticas.
 | 01 | Arquitetura completa, núcleo asyncio, servidor/UI, estados, ativação, 40 ferramentas, segurança (PathGuard, PermissionManager, confirmação), memória, notícias com duas datas, Spotify, docs 01–05, HANDOFF. |
 | 02 | Robustez, provedores com fallback, TTS WinRT/SAPI/Piper, doctor, instalação Windows, testes. |
 | 03 | Pesquisa de voz (ElevenLabs × locais) e Obsidian; Kokoro como padrão; normalização e efeitos; anéis estilo próprio; cérebro Obsidian (vault, habilidades, learner noturno, anúncio, mapa neural 3D, aba Habilidades, 5 ferramentas). |
+| 04 (cont.) | Visual no estilo da referência do usuário: tema azul com grade, núcleo de fios de energia, rotina de bom dia com cartões narrados (agenda, clima, atenção, mercado, notícias) que se alinham em fileira; 115 testes. |
 | 04 | Perfil adaptativo (finanças/tecnologia/IA), mercado real (Yahoo/brapi/BCB), radar sempre ligado com avisos ilustrados, 13 feeds novos, 14 anéis animados no núcleo, catálogo de funções (`docs/06`), 112 testes. |
 | 03 (cont.) | Briefing narrado com janelas de vidro; toasts; HUD de vidro, grade holográfica, moldura e telemetria; sons WebAudio; voz com 1ª oração antecipada e pausas; bancada de voz; JSON Schema no Ollama; keep-awake; boot cinematográfico; normalização de datas e moedas; `medias/`; teste de notícias reais; proxy do sistema; 3 bugs corrigidos; documentação profissional. |
 
