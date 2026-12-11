@@ -75,7 +75,10 @@ class DiskUsage(Tool):
         import psutil
 
         d = args.drive.strip().rstrip(":\\/")
-        mount = f"{d.upper()}:\\" if sys.platform == "win32" and len(d) == 1 else (args.drive or "/")
+        if sys.platform == "win32":
+            mount = f"{d.upper()}:\\" if len(d) == 1 else args.drive
+        else:
+            mount = "/" if len(d) <= 1 else args.drive
         try:
             u = await asyncio.to_thread(psutil.disk_usage, mount)
         except (FileNotFoundError, OSError):

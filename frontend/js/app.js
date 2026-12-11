@@ -1,0 +1,295 @@
+// Interface principal: liga o núcleo visual, o chat, a telemetria, as notícias e as confirmações ao WebSocket.
+import { CoreScene } from "./core.js";
+import { Link } from "./ws.js";
+import { NewsBoard } from "./news.js";
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const STATE_LABEL = { booting: "INICIALIZANDO", standby: "EM ESPERA", listening: "ESCUTANDO", processing: "PROCESSANDO",
+  searching: "PESQUISANDO", speaking: "FALANDO", executing: "EXECUTANDO", awaiting: "AGUARDANDO", error: "FALHA" };
+const TOOL_LABEL = { open_app: "Abrir aplicativo", close_app: "Fechar aplicativo", open_url: "Abrir endereço", browser_search: "Pesquisa no navegador",
+  open_folder: "Abrir pasta", list_installed_apps: "Listar aplicativos", system_info: "Informações do sistema", disk_usage: "Espaço em disco",
+  list_processes: "Processos", get_datetime: "Data e hora", media_control: "Controle de mídia", set_volume: "Volume", set_autostart: "Inicialização automática",
+  find_files: "Buscar arquivos", read_file: "Ler arquivo", file_info: "Informações do arquivo", create_folder: "Criar pasta", write_text_file: "Salvar arquivo",
+  move_file: "Mover arquivo", delete_file: "Excluir arquivo", plan_organize_folder: "Planejar organização", apply_organize_plan: "Organizar pasta",
+  web_search: "Pesquisa na web", read_webpage: "Ler página", wikipedia: "Wikipédia", get_news: "Notícias", play_music: "Tocar música",
+  spotify_connect: "Conectar Spotify", memory_save: "Guardar memória", memory_search: "Buscar memória", memory_forget: "Apagar memória", ui_mode: "Interface" };
+
+const scene = new CoreScene($("#scene"));
+const link = new Link();
+const ui = { state: "booting", streaming: null, voice: {}, layout: "conversation", confirmTimer: null, captionTimer: null };
+
+// ------------------------------------------------------------------ inicialização visual
+const bootSteps = ["NÚCLEO", "MEMÓRIA", "FERRAMENTAS", "PERMISSÕES", "VOZ", "REDE"];
+function bootSequence(hello) {
+  const list = $("#boot-list"); list.innerHTML = "";
+  const status = {
+    "NÚCLEO": ["online", true], "MEMÓRIA": ["online", true], "FERRAMENTAS": [`${hello.tools?.length || 0} disponíveis`, true],
+    "PERMISSÕES": ["política ativa", true],
+    "VOZ": hello.voice?.mic ? [`microfone · ${hello.voice.wake || "sem wake word"}`, !!hello.voice.wake] : ["microfone indisponível", false],
+    "REDE": [hello.provider ? hello.provider.label : "verificando…", !(hello.provider?.limited)],
+  };
+  bootSteps.forEach((s, i) => {
+    const li = document.createElement("li");
+    li.style.animationDelay = `${0.15 + i * 0.18}s`;
+    const [txt, ok] = status[s];
+    li.innerHTML = `${s} ··· <b class="${ok ? "" : "warn"}">${esc(txt)}</b>`;
+    list.append(li);
+  });
+  setTimeout(() => document.body.classList.remove("booting"), 2100);
+}
+
+// ------------------------------------------------------------------ relógio
+function tick() {
+  const d = new Date();
+  $("#clock-time").textContent = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  $("#clock-date").textContent = d.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" });
+}
+tick(); setInterval(tick, 10000);
+
+// ------------------------------------------------------------------ estado
+function setState(s, detail = "") {
+  ui.state = s;
+  document.body.dataset.state = s;
+  scene.setState(s);
+  $("#state-label").textContent = STATE_LABEL[s] || s.toUpperCase();
+  $("#state-detail").textContent = detail && !/^[a-z_]+$/.test(detail) ? detail : (TOOL_LABEL[detail] || detail || "");
+  $("#btn-listen").classList.toggle("active", s === "listening");
+  $("#chip-mic").classList.toggle("live", s === "listening");
+}
+function setLayout(mode) {
+  ui.layout = mode;
+  document.body.classList.toggle("layout-news", mode === "news");
+  document.body.classList.toggle("layout-conversation", mode !== "news");
+  scene.setLayout(mode);
+}
+addEventListener("resize", () => scene.setLayout(ui.layout));
+
+function caption(text, cls = "", hold = 9000) {
+  const el = $("#caption");
+  el.className = "caption " + cls; el.textContent = text;
+  clearTimeout(ui.captionTimer);
+  if (hold) ui.captionTimer = setTimeout(() => { if (el.textContent === text) el.textContent = ""; }, hold);
+}
+
+// ------------------------------------------------------------------ chat
+function addMsg(role, text, extra = {}) {
+  const box = $("#messages");
+  const el = document.createElement("div");
+  el.className = `msg ${role}`;
+  el.textContent = text;
+  if (extra.meta) { const m = document.createElement("span"); m.className = "meta"; m.textContent = extra.meta; el.append(m); }
+  box.append(el);
+  while (box.children.length > 80) box.firstChild.remove();
+  box.scrollTop = box.scrollHeight;
+  return el;
+}
+function cardFor(display) {
+  if (!display) return "";
+  const k = display.kind;
+  if (k === "files" && display.files?.length) return display.files.slice(0, 8).map((f) => `<div class="row"><b title="${esc(f.path)}">${esc(f.name)}</b><span>${esc(f.modified)}</span></div>`).join("");
+  if (k === "search" && display.results?.length) return display.results.slice(0, 5).map((r) => `<div><a href="#" data-url="${esc(r.url)}">${esc(r.title)}</a></div>`).join("");
+  if (k === "disk") return `<div class="row"><b>${esc(display.mount)}</b><span>${display.free_gb} GB livres de ${display.total_gb} GB</span></div>`;
+  if (k === "system") return (display.disks || []).map((d) => `<div class="row"><b>${esc(d.mount)}</b><span>${d.free_gb}/${d.total_gb} GB livres</span></div>`).join("");
+  if (k === "music") return `${display.image ? `<img src="${esc(display.image)}" alt="">` : ""}<div class="row"><b>${esc(display.name)}</b><span>${esc(display.artists)}</span></div>`;
+  if (k === "wiki") return `${display.image ? `<img src="${esc(display.image)}" alt="">` : ""}<div><a href="#" data-url="${esc(display.url)}">${esc(display.title)} — Wikipédia</a></div>`;
+  if (k === "organize_plan") return Object.entries(display.summary || {}).map(([c, n]) => `<div class="row"><b>${esc(c)}</b><span>${n} arquivo(s)</span></div>`).join("") + `<div class="row"><span>plano ${esc(display.plan_id)} — nada foi alterado</span></div>`;
+  return "";
+}
+$("#messages").addEventListener("click", (e) => {
+  const a = e.target.closest("a[data-url]"); if (!a) return;
+  e.preventDefault(); link.send("ui.open_url", { url: a.dataset.url });
+});
+
+// ------------------------------------------------------------------ atividade
+const activity = new Map();
+function logActivity(id, text, cls) {
+  const ol = $("#activity");
+  let li = activity.get(id);
+  if (!li) { li = document.createElement("li"); ol.prepend(li); activity.set(id, li); }
+  li.className = cls;
+  li.innerHTML = `<b>${esc(text)}</b><time>${new Date().toLocaleTimeString("pt-BR")}</time>`;
+  while (ol.children.length > 40) { const last = ol.lastChild; for (const [k, v] of activity) if (v === last) activity.delete(k); last.remove(); }
+}
+
+// ------------------------------------------------------------------ telemetria
+function gauge(id, pct) {
+  const el = $(id); const v = Math.max(0, Math.min(100, pct || 0));
+  el.querySelector("circle.v").style.strokeDashoffset = String(163.4 * (1 - v / 100));
+  el.querySelector("b").textContent = `${Math.round(v)}%`;
+  el.classList.toggle("hot", v > 85);
+}
+link.on("system.telemetry", (d) => {
+  gauge("#g-cpu", d.cpu); gauge("#g-ram", d.ram_percent);
+  $("#disks").innerHTML = (d.disks || []).slice(0, 4).map((k) => `<div class="disk-row">${esc(k.mount)} · ${k.free_gb} GB livres<div class="bar"><i style="width:${k.used_percent}%"></i></div></div>`).join("");
+  const rows = [["Memória", `${d.ram_used_gb}/${d.ram_total_gb} GB`], ["Ligado há", `${d.uptime_h} h`]];
+  if (d.battery) rows.push(["Bateria", `${d.battery.percent}%${d.battery.plugged ? " ⚡" : ""}`]);
+  $("#sysinfo").innerHTML = rows.map(([a, b]) => `<span>${a}</span><span>${esc(b)}</span>`).join("");
+});
+
+// ------------------------------------------------------------------ chips
+function chip(id, cls, label, title) {
+  const el = $(id); el.classList.remove("on", "warn", "off"); if (cls) el.classList.add(cls);
+  if (label) el.querySelector("span").textContent = label;
+  if (title) el.title = title;
+}
+function renderVoice(v) {
+  ui.voice = v;
+  chip("#chip-mic", v.mic ? (v.wake ? "on" : "warn") : "off", "MIC",
+    v.mic ? `Microfone ativo · wake word: ${v.wake || "indisponível"} · STT: ${v.stt || "indisponível"}` : (v.error || "Microfone desligado"));
+  const tts = v.tts || {};
+  chip("#chip-voice", tts.enabled ? "on" : "warn", "VOZ", tts.enabled ? `Voz: ${tts.provider} (${tts.sink === "ui" ? "pela interface" : "local"})` : "Sem síntese de voz — respostas apenas em texto");
+  const hk = ui.config?.activation?.hotkey?.toUpperCase().replace(/\+/g, " + ") || "";
+  const phrase = v.armed ? `“${cap(ui.config?.activation?.short_phrase || "")}”` : `“${cap(ui.config?.activation?.full_phrase || "")}”`;
+  $("#hint").textContent = v.mic && v.wake ? `Diga ${phrase} · ou ${hk}` : `Digite um comando · ${hk ? "atalho " + hk : ""}`;
+}
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+function renderProvider(p) {
+  if (!p) return chip("#chip-ai", "warn", "IA", "Verificando…");
+  chip("#chip-ai", p.limited ? "warn" : "on", p.limited ? "IA · LIMITADA" : "IA", p.label);
+}
+
+// ------------------------------------------------------------------ notícias
+const news = new NewsBoard($("#news"), {
+  onOpen: (url) => link.send("ui.open_url", { url }),
+});
+$("#news-refresh").onclick = () => link.send("ui.news", { categories: news.selectedCategories() });
+$("#news-close").onclick = () => setLayout("conversation");
+$("#btn-news").onclick = () => { setLayout("news"); link.send("ui.news", {}); };
+link.on("ui.layout", (d) => setLayout(d.mode === "news" ? "news" : "conversation"));
+link.on("news.progress", (d) => { if (d.stage === "start") news.start(d.feeds); else news.feed(d); });
+link.on("news.item", (d) => news.upsert(d));
+link.on("news.update", (d) => news.update(d));
+link.on("news.done", (d) => news.done(d));
+
+// ------------------------------------------------------------------ confirmação
+function showConfirm(c) {
+  const m = $("#confirm"), card = m.querySelector(".modal-card");
+  card.classList.toggle("high", c.risk === "high");
+  $("#confirm-risk").textContent = c.risk === "high" ? "AÇÃO SENSÍVEL · AUTORIZAÇÃO EXPLÍCITA" : "AUTORIZAÇÃO NECESSÁRIA";
+  $("#confirm-title").textContent = c.title;
+  $("#confirm-op").textContent = `${c.operation} · ferramenta ${c.tool}${c.reversible === false ? " · irreversível" : ""}`;
+  $("#confirm-targets").innerHTML = (c.targets || []).map((t) => `<dt>${esc(t.label)}</dt><dd>${esc(t.value)}</dd>`).join("");
+  $("#confirm-cons").textContent = c.consequences || "";
+  $("#confirm-cons").hidden = !c.consequences;
+  $("#confirm-foot").textContent = c.voice_allowed ? "Também é possível dizer “confirmo” ou “cancela”." : "Esta ação só pode ser autorizada com um clique.";
+  m.dataset.id = c.id; m.hidden = false;
+  const total = Math.max(1, c.expires * 1000 - Date.now());
+  const bar = $("#confirm-timer");
+  clearInterval(ui.confirmTimer);
+  ui.confirmTimer = setInterval(() => {
+    const left = c.expires * 1000 - Date.now();
+    bar.style.width = `${Math.max(0, (left / total) * 100)}%`;
+    if (left <= 0) clearInterval(ui.confirmTimer);
+  }, 200);
+  setTimeout(() => $("#confirm-no").focus(), 50);
+}
+function answerConfirm(approved) {
+  const m = $("#confirm"); if (m.hidden) return;
+  link.send("ui.confirm", { id: m.dataset.id, approved });
+  m.hidden = true; clearInterval(ui.confirmTimer);
+}
+$("#confirm-yes").onclick = () => answerConfirm(true);
+$("#confirm-no").onclick = () => answerConfirm(false);
+link.on("confirm.request", (c) => { showConfirm(c); logActivity("c" + c.id, `Aguardando autorização: ${c.title}`, "run"); });
+link.on("confirm.resolved", (d) => {
+  const m = $("#confirm"); if (m.dataset.id === d.id) { m.hidden = true; clearInterval(ui.confirmTimer); }
+  logActivity("c" + d.id, d.approved ? "Autorizado" : `Não autorizado — ${d.reason}`, d.approved ? "ok" : "fail");
+});
+
+// ------------------------------------------------------------------ memória
+$("#btn-memory").onclick = () => { $("#drawer").hidden = false; link.send("ui.memory.list"); };
+$("#drawer-close").onclick = () => { $("#drawer").hidden = true; };
+link.on("memory.changed", () => { if (!$("#drawer").hidden) link.send("ui.memory.list"); });
+link.on("memory.list", (d) => {
+  $("#mem-list").innerHTML = d.memories.length ? d.memories.map((m) => `<li><span class="k">${esc(m.kind)}</span><p>${esc(m.content)}</p><button data-del="${m.id}" title="Apagar">✕</button></li>`).join("")
+    : `<li><p class="muted">Nenhuma memória guardada ainda. Diga, por exemplo: “lembre que eu prefiro respostas curtas”.</p></li>`;
+  $("#audit-list").innerHTML = d.audit.map((a) => `<li>${new Date(a.ts * 1000).toLocaleString("pt-BR")} · <b>${esc(a.tool)}</b> [${esc(a.risk)}] <span class="${a.decision === "denied" ? "denied" : "ok"}">${esc(a.decision)}</span> — ${esc((a.result || "").slice(0, 90))}</li>`).join("");
+});
+$("#mem-list").addEventListener("click", (e) => { const b = e.target.closest("[data-del]"); if (b) link.send("ui.memory.delete", { id: +b.dataset.del }); });
+document.querySelectorAll("[data-clear]").forEach((b) => b.onclick = () => {
+  if (confirm(b.dataset.clear === "memories" ? "Apagar todas as memórias?" : "Apagar todo o histórico de conversas?")) link.send("ui.memory.clear", { what: b.dataset.clear });
+});
+
+// ------------------------------------------------------------------ áudio da fala (quando tocado pela interface)
+const audioEl = $("#tts-audio");
+let envTimer = null;
+function playWav(d) {
+  audioEl.src = `data:audio/wav;base64,${d.wav}`;
+  audioEl.play().catch(() => {});
+  const env = d.envelope || [], fps = d.fps || 30;
+  clearInterval(envTimer);
+  envTimer = setInterval(() => {
+    if (audioEl.paused || audioEl.ended) { clearInterval(envTimer); scene.setLevel(0); return; }
+    scene.setLevel(env[Math.min(env.length - 1, Math.floor(audioEl.currentTime * fps))] || 0);
+  }, 1000 / 30);
+}
+function stopAudio() { audioEl.pause(); clearInterval(envTimer); scene.setLevel(0); }
+
+// ------------------------------------------------------------------ eventos do núcleo
+link.on("link", (d) => {
+  chip("#chip-link", d.connected ? "on" : "off", "NÚCLEO", d.connected ? "Conectado ao núcleo local" : "Reconectando…");
+  if (!d.connected && d.code === 4401) caption("Sessão inválida. Reabra a interface pelo aplicativo.", "", 0);
+});
+link.on("hello.ok", (d) => {
+  ui.config = d.config;
+  const name = d.config.assistant.name;
+  document.title = name; $("#brand-name").textContent = name; $("#boot-name").textContent = name;
+  $("#version").textContent = d.version;
+  if (d.config.ui.reduce_motion) document.body.classList.add("reduce-motion");
+  news.setCategories(d.config.news_categories || []);
+  renderVoice(d.voice); renderProvider(d.provider);
+  setState(d.state === "booting" ? "standby" : d.state);
+  if (document.body.classList.contains("booting")) bootSequence(d);
+  (d.pending || []).forEach(showConfirm);
+  if (!$("#messages").children.length) addMsg("system", d.voice.mic ? "Pronta. Use a palavra de ativação, o atalho ou digite abaixo." : "Pronta. Digite um comando abaixo — o microfone não está disponível.");
+});
+link.on("state.changed", (d) => setState(d.state, d.detail));
+link.on("brain.provider", renderProvider);
+link.on("brain.error", (d) => logActivity("be" + Date.now(), `Provedor ${d.provider} falhou: ${d.error}`, "fail"));
+link.on("voice.status", renderVoice);
+link.on("activation.armed", () => { ui.voice.armed = true; renderVoice(ui.voice); });
+link.on("audio.level", (d) => {
+  if (d.source === "mic" && ui.state !== "listening") return;
+  scene.setLevel(d.level);
+});
+link.on("user.message", (d) => { addMsg("user", d.text, { meta: d.source === "voice" ? "voz" : "" }); caption(`“${d.text}”`, "user", 4000); });
+link.on("transcript.final", (d) => { if (!d.text) caption("Não entendi. Pode repetir?", "", 3000); });
+link.on("assistant.delta", (d) => {
+  if (!ui.streaming || ui.streaming.id !== d.id) ui.streaming = { id: d.id, el: addMsg("assistant", ""), text: "" };
+  ui.streaming.text += d.text; ui.streaming.el.textContent = ui.streaming.text;
+  $("#messages").scrollTop = $("#messages").scrollHeight;
+});
+link.on("assistant.message", (d) => {
+  if (d.kind === "error") { addMsg("error", d.text); caption(d.text, "", 6000); return; }
+  if (ui.streaming && ui.streaming.id === d.id) { ui.streaming.el.textContent = d.text; ui.streaming = null; }
+  else addMsg("assistant", d.text, { meta: d.provider === "offline" ? "modo limitado" : "" });
+  caption(d.text);
+});
+link.on("speech.start", (d) => { caption(d.text, "", Math.max(4000, (d.duration + 3) * 1000)); if (d.wav) playWav(d); });
+link.on("speech.cancel", stopAudio);
+link.on("stopped", () => { stopAudio(); logActivity("stop" + Date.now(), "Tudo interrompido", "fail"); });
+link.on("tool.started", (d) => logActivity(d.id, `${TOOL_LABEL[d.tool] || d.tool}…`, "run"));
+link.on("tool.finished", (d) => {
+  logActivity(d.id, `${TOOL_LABEL[d.tool] || d.tool}: ${d.message}`, d.ok ? "ok" : "fail");
+  const html = cardFor(d.display);
+  if (html) { const el = addMsg("assistant", TOOL_LABEL[d.tool] || d.tool); el.classList.add("tool"); const c = document.createElement("div"); c.className = "card"; c.innerHTML = html; el.append(c); }
+});
+link.on("activity", (d) => { $("#state-detail").textContent = d.text; });
+link.on("activation", () => { setLayout(ui.layout); });
+
+// ------------------------------------------------------------------ entrada do usuário
+$("#form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const v = $("#input").value.trim(); if (!v) return;
+  link.send("ui.text", { text: v }); $("#input").value = "";
+});
+$("#btn-listen").onclick = () => (ui.voice.mic ? link.send("ui.listen") : link.send("ui.activate"));
+$("#btn-stop").onclick = () => { stopAudio(); link.send("ui.stop"); };
+$("#chip-mic").onclick = () => link.send("ui.mic", { enabled: !ui.voice.mic });
+document.querySelectorAll("[data-win]").forEach((b) => b.onclick = () => link.send("ui.window", { mode: b.dataset.win }));
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { if (!$("#confirm").hidden) answerConfirm(false); else if (!$("#drawer").hidden) $("#drawer").hidden = true; else { stopAudio(); link.send("ui.stop"); } }
+  if (e.key === "/" && document.activeElement !== $("#input")) { e.preventDefault(); $("#input").focus(); }
+});

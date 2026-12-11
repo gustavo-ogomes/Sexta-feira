@@ -104,7 +104,7 @@ class UIServer:
         resp.headers.setdefault("Referrer-Policy", "no-referrer")
         resp.headers.setdefault(
             "Content-Security-Policy",
-            "default-src 'self'; img-src 'self' https: data: blob:; media-src 'self' data: blob:; "
+            "default-src 'self'; img-src 'self' https: http: data: blob:; media-src 'self' data: blob:; "
             "connect-src 'self' ws://127.0.0.1:* ws://localhost:*; style-src 'self' 'unsafe-inline'; "
             "font-src 'self' data:; script-src 'self'")
         return resp
