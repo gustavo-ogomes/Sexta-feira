@@ -21,7 +21,8 @@ sexta/app.py              composition root (monta tudo; handlers das mensagens u
 sexta/__main__.py         CLI: --browser --no-window --standby --compact --no-voice --port
 sexta/core/               events.py, state.py, orchestrator.py (fluxo de ativação/turnos/stop), persona.py
 sexta/brain/              agent.py (laço de tool calling), prompts.py, providers/{ollama,openai_compat,offline,scripted}
-sexta/tools/              base.py (Tool/RiskLevel/Confirmation), registry.py, system, apps, files, web, spotify, memory_tools, winapi
+sexta/tools/              base.py (Tool/RiskLevel/Confirmation), registry.py, system, apps (inclui window_control), files,
+                          web, spotify, memory_tools, productivity (lembretes, clima, resumo do dia), winapi
 sexta/security/           permissions.py (confirmação vinculada a hash), paths.py (PathGuard)
 sexta/memory/store.py     SQLite: conversas, memórias (FTS5), auditoria, kv
 sexta/news/aggregator.py  RSS → itens com datas, dedupe, relevância, imagens
@@ -29,13 +30,15 @@ sexta/web/search.py       ddgs/SearXNG, Wikipédia, leitura de páginas (anti-SS
 sexta/voice/              engines.py (wake/STT), input.py (microfone + Endpointer VAD)
 sexta/tts/                providers.py, fx.py (DSP), speaker.py (fila, interrupção, envelope, saída local ou pela UI)
 sexta/server/app.py       HTTP/WS, CSP, token
-sexta/shell/desktop.py    pywebview, bandeja, RegisterHotKey, modos de janela
+sexta/shell/desktop.py    pywebview, bandeja, RegisterHotKey, modos de janela · icon.py (ícone desenhado em código)
+scripts/                  install/run .bat, doctor.py, create_shortcut.py, download_models.py, check_feeds.py, fixture_feeds.py
 frontend/                 index.html, css/main.css, js/{app,core,news,ws}.js
 ```
 
 ## 5. Como executar
 Windows: `scripts\install_windows.bat` e depois `scripts\run_windows.bat` (ou `python -m sexta`).
-Desenvolvimento em qualquer SO: `python -m sexta --browser --no-voice`. Testes: `python -m pytest` (43 passando).
+Desenvolvimento em qualquer SO: `python -m sexta --browser --no-voice`. Testes: `python -m pytest` (56 passando).
+Diagnóstico: `python scripts/doctor.py`. Painel ⚙ "Sistema" na interface mostra o estado de cada componente.
 Painel de notícias offline: `python scripts/fixture_feeds.py` + `config/user.toml` apontando os feeds para
 `http://127.0.0.1:8790/<categoria>.xml` (categorias: internacional, nacional, tecnologia, ia, ciencia, economia).
 
