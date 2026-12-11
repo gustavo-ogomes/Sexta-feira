@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import datetime
 import logging
 import sys
 from dataclasses import dataclass
@@ -130,6 +131,9 @@ class SextaApp:
         if self.options.telemetry:
             self._tasks.append(asyncio.create_task(self._telemetry()))
         self._tasks.append(asyncio.create_task(self._warm_brain()))
+        if self.options.voice:
+            self._tasks.append(asyncio.create_task(
+                self.speaker.prewarm(self.persona.common_phrases(datetime.datetime.now()))))
         await self.state.set(S.STANDBY, "boot")
         self.ready.set()
 

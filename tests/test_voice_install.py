@@ -79,11 +79,13 @@ def test_edge_tts_decodes_mp3_and_falls_back_to_francisca(monkeypatch):
             yield {"type": "audio", "data": data}
 
     monkeypatch.setattr(edge_tts, "Communicate", FakeComm)
-    p = EdgeTTS("pt-BR-ThalitaMultilingualNeural", rate=1.1, pitch_hz=-4)
+    p = EdgeTTS("pt-BR-AntonioNeural", rate=1.1, pitch_hz=-4)
     out, sr = p.synthesize("Bom dia, senhor.")
     assert len(out) > 0 and sr == 24000
-    assert calls[0] == ("pt-BR-ThalitaMultilingualNeural", "+10%", "-4Hz") and calls[1][0] == EDGE_FALLBACK_VOICE
-    assert EdgeTTS("pf_dora").voice == "pt-BR-ThalitaMultilingualNeural"     # nome de voz de outro motor: padrão
+    assert calls[0] == ("pt-BR-AntonioNeural", "+10%", "-4Hz") and calls[1][0] == EDGE_FALLBACK_VOICE
+    assert EdgeTTS("pf_dora").voice == EDGE_FALLBACK_VOICE                    # nome de voz de outro motor: padrão
+    # vozes "Multilingual" trocam de idioma no meio da fala (português lido como espanhol): nunca são usadas
+    assert EdgeTTS("pt-BR-ThalitaMultilingualNeural").voice == EDGE_FALLBACK_VOICE
 
 
 def test_voice_overrides_persist_only_allowed_keys(tmp_path):
@@ -275,3 +277,77 @@ def test_autostart_is_noop_off_windows():
     from sexta.shell import autostart
 
     assert autostart.is_enabled() is False and autostart.set_enabled(True) is False
+
+
+# ----------------------------------------------------------------------------------------------- latência da fala
+def test_trim_silence_cuts_engine_padding():
+    from sexta.tts.cache import trim_silence
+
+    sr = 24000
+    tone = (0.5 * np.sin(np.arange(sr // 2) / 3)).astype(np.float32)
+    padded = np.concatenate([np.zeros(sr // 2, np.float32), tone, np.zeros(sr // 3, np.float32)])
+    out = trim_silence(padded, sr)
+    assert len(tone) <= len(out) <= len(tone) + int(sr * 0.07)
+
+
+async def test_speaker_synthesizes_ahead_in_parallel_and_caches(settings, bus, tmp_path):
+    import threading
+    import time as _t
+
+    from sexta.tts.cache import TTSCache
+    from sexta.tts.providers import TTSProvider
+    from sexta.tts.speaker import Speaker
+
+    state = {"now": 0, "max": 0, "calls": 0}
+    lock = threading.Lock()
+
+    class SlowOnline(TTSProvider):
+        name, voice, cacheable, parallel = "slow", "v", True, 4
+
+        def synthesize(self, text):
+            with lock:
+                state["now"] += 1
+                state["calls"] += 1
+                state["max"] = max(state["max"], state["now"])
+            _t.sleep(0.15)
+            with lock:
+                state["now"] -= 1
+            return (np.sin(np.arange(2205) / 3) * 0.3).astype(np.float32), 22050
+
+    sp = Speaker(settings, bus)
+    sp.chain = [SlowOnline()]
+    sp.provider = sp.chain[0]
+    sp.sink = "ui"
+    sp.cache = TTSCache(tmp_path / "cache")
+    text = "Primeira frase bem completa para começar. " + " ".join(f"Frase número {i} da resposta." for i in range(10))
+    assert await sp.say(text)
+    assert state["max"] >= 2                     # próximos trechos sintetizados ao mesmo tempo, sem fila
+    state["calls"] = 0
+    assert await sp.say("Pois não, senhor.")
+    assert await sp.say("Pois não, senhor.")
+    assert state["calls"] == 1                   # 2ª vez veio do cache: fala instantânea
+    assert any((tmp_path / "cache").glob("*.npy"))
+    await sp.prewarm(["Sim, senhor?"])
+    assert state["calls"] == 2
+
+
+def test_common_phrases_cover_greetings():
+    import datetime as dt
+
+    from sexta.config import AssistantCfg
+    from sexta.core.persona import Persona
+
+    ph = Persona(AssistantCfg()).common_phrases(dt.datetime(2026, 12, 11, 9, 0))
+    assert "Pois não?" in ph and any(p.startswith("Bom dia") for p in ph)
+
+
+def test_logo_icon_sizes(tmp_path):
+    from PIL import Image
+
+    from sexta.shell.icon import make_icon, save_ico
+
+    ico = save_ico(tmp_path / "s.ico")
+    sizes = Image.open(ico).info["sizes"]
+    assert {(16, 16), (32, 32), (256, 256)} <= set(sizes)
+    big = make_icon(256)
+    assert big.getpixel((128, 128))[3] == 255 and big.getpixel((2, 2))[3] == 0     # disco opaco, cantos transparentes

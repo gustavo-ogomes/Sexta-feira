@@ -55,7 +55,9 @@ catálogo de funções (`docs/06`); 112 testes. Pendente: validar mercado e feed
 fileira; 115 testes.
 
 ## Sessão 05
-Voz neural online gratuita (Edge: Thalita/Francisca/Antônio) com timbre "IA acolhedora" (sem modulação em anel, que soava metálica) e voz Gemini opcional; tema azul mais escuro; cérebro Ollama automático (escolhe o modelo instalado, liga o servidor oculto, pré-carrega o modelo); retomada após interrupção ("pode continuar"); segundo plano com instância única, animação de despertar, auto-ocultar e início com o Windows; instalador de 1 clique (`INSTALAR.bat` + `scripts/installer.py`, sem admin) e desinstalador; 126 testes.
+Voz neural online gratuita (Edge: Francisca/Antônio) com timbre "IA acolhedora" (sem modulação em anel, que soava metálica) e voz Gemini opcional; tema azul mais escuro; cérebro Ollama automático (escolhe o modelo instalado, liga o servidor oculto, pré-carrega o modelo); retomada após interrupção ("pode continuar"); segundo plano com instância única, animação de despertar, auto-ocultar e início com o Windows; instalador de 1 clique (`INSTALAR.bat` + `scripts/installer.py`, sem admin) e desinstalador; 126 testes.
+
+**Sessão 05 (cont.):** fala sem atrasos — trechos sintetizados em paralelo (até 4 requisições), silêncio do motor cortado, pausas menores, cache de frases curtas e pré-carregamento das saudações; só vozes pt-BR puras (as "Multilingual" liam trechos com fonética de espanhol): padrão Francisca, ritmo 1,06; logo próprio (barra de tarefas com ID de aplicativo próprio, bandeja, atalhos e aba); `ATUALIZAR.bat` (atualização rápida sem perguntas, preserva memória, configurações, atalhos e modelo); 130 testes.
 
 ## Próximas tarefas
 1. **Próxima tarefa exata:** no Windows, duplo clique em `INSTALAR.bat` → dizer "Sexta-feira, hora de trabalhar" →

@@ -4,7 +4,7 @@ Só cria/remove os arquivos .lnk DELA (nome fixo "SEXTA-FEIRA*.lnk"); não toca 
 não usa o Registro e não exige administrador. O atalho de Inicialização abre a Sexta oculta, na bandeja
 (`--standby`), esperando "Sexta-feira, hora de trabalhar".
 
-Uso pelo instalador:  python -m sexta.shell.autostart install [--desktop] [--no-startup]
+Uso pelo instalador:  python -m sexta.shell.autostart install [--desktop] [--no-startup] [--keep]
                       python -m sexta.shell.autostart remove
 """
 from __future__ import annotations
@@ -146,7 +146,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  removido: {p}")
         return 0
     if argv[:1] == ["install"]:
-        for p in install(ROOT, desktop="--desktop" in argv, startup="--no-startup" not in argv):
+        if "--keep" in argv:       # atualização: recria só o que já existia (ícone novo), sem mudar escolhas
+            desktop, startup = desktop_link().is_file(), startup_link().is_file()
+        else:
+            desktop, startup = "--desktop" in argv, "--no-startup" not in argv
+        for p in install(ROOT, desktop=desktop, startup=startup):
             print(f"  atalho: {p}")
         return 0
     print(__doc__)

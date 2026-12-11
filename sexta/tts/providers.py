@@ -23,6 +23,8 @@ class TTSUnavailable(RuntimeError):
 
 class TTSProvider:
     name = "base"
+    cacheable = False     # pode guardar frases curtas no cache de voz
+    parallel = 1          # quantos trechos podem ser sintetizados ao mesmo tempo
 
     def available(self) -> bool:
         return True
@@ -44,6 +46,7 @@ class SapiTTS(TTSProvider):
     """Windows SAPI 5 (vozes instaladas, ex.: Microsoft Maria/Daniel pt-BR). Renderiza em memória."""
 
     name = "sapi"
+    cacheable = True
 
     def __init__(self, voice_hint: str = "", rate: float = 1.0) -> None:
         self.voice_hint = voice_hint
@@ -107,6 +110,7 @@ class WinRTTTS(TTSProvider):
     em inglês com pacote de idioma), que o SAPI 5 não vê. Requer os pacotes pywinrt (MIT)."""
 
     name = "winrt"
+    cacheable = True
 
     def __init__(self, voice_hint: str = "", rate: float = 1.0, language: str = "pt-BR") -> None:
         self.voice_hint = voice_hint
@@ -173,6 +177,7 @@ class PiperTTS(TTSProvider):
     """Piper (local, neural). Requer `pip install piper-tts` (GPL-3.0) e um modelo .onnx + .onnx.json."""
 
     name = "piper"
+    cacheable = True
 
     def __init__(self, model_path: Path) -> None:
         self.model_path = model_path
@@ -204,6 +209,7 @@ class KokoroTTS(TTSProvider):
     """Kokoro-82M via kokoro-onnx (local). Vozes pt-BR: pf_dora, pm_alex, pm_santa."""
 
     name = "kokoro"
+    cacheable = True
 
     def __init__(self, model_dir: Path, voice: str = "pf_dora", speed: float = 1.0) -> None:
         # Prefere o modelo completo se existir; senão o int8 (88 MB, mais leve e rápido na CPU).
@@ -232,9 +238,10 @@ class KokoroTTS(TTSProvider):
         return np.asarray(samples, dtype=np.float32), int(sr)
 
 
+# Só vozes MONOLÍNGUES pt-BR: as "Multilingual" detectam o idioma frase a frase e às vezes leem português
+# com sotaque/fonética de espanhol.
 EDGE_VOICES = {
-    "pt-BR-ThalitaMultilingualNeural": "Thalita (neural, expressiva)",
-    "pt-BR-FranciscaNeural": "Francisca (neural, clássica)",
+    "pt-BR-FranciscaNeural": "Francisca (neural, feminina)",
     "pt-BR-AntonioNeural": "Antônio (neural, masculina)",
 }
 EDGE_FALLBACK_VOICE = "pt-BR-FranciscaNeural"
@@ -268,10 +275,12 @@ class EdgeTTS(TTSProvider):
     """
 
     name = "edge"
+    cacheable = True
+    parallel = 4          # requisições simultâneas: o próximo trecho fica pronto antes de o atual terminar
 
-    def __init__(self, voice: str = "pt-BR-ThalitaMultilingualNeural", rate: float = 1.0, pitch_hz: int = 0) -> None:
-        self.voice = voice if voice.startswith(("pt-", "en-", "es-")) and "Neural" in voice else \
-            "pt-BR-ThalitaMultilingualNeural"
+    def __init__(self, voice: str = EDGE_FALLBACK_VOICE, rate: float = 1.0, pitch_hz: int = 0) -> None:
+        ok = voice.startswith("pt-BR-") and voice.endswith("Neural") and "Multilingual" not in voice
+        self.voice = voice if ok else EDGE_FALLBACK_VOICE
         self.rate = rate
         self.pitch_hz = pitch_hz
 
@@ -327,6 +336,7 @@ class GeminiTTS(TTSProvider):
     """
 
     name = "gemini"
+    cacheable = True
 
     def __init__(self, model: str, voice: str, style: str) -> None:
         self.model = model

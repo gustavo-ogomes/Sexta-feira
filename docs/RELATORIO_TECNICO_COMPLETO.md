@@ -382,11 +382,17 @@ Desenvolvimento: `py -3.11 -m venv .venv` · `.venv\Scripts\python -m pip instal
 - **Despertar:** `--standby` cria a janela oculta; quando a ativação a mostra, `DesktopShell` emite
   `window.reveal` e a interface toca a sequência "Despertando" (anéis de onda + diagnóstico rápido).
   `[ui] auto_hide_minutes` (3) devolve o painel à bandeja após minutos em espera.
-- **Voz:** `EdgeTTS` (`edge-tts`, MP3 decodificado com PyAV), voz padrão `pt-BR-ThalitaMultilingualNeural`,
+- **Voz:** `EdgeTTS` (`edge-tts`, MP3 decodificado com PyAV), voz padrão `pt-BR-FranciscaNeural` (vozes "Multilingual" bloqueadas: misturavam espanhol), `rate` 1,06,
   `pitch_hz = -4`; reserva automática Francisca → Gemini (se `GEMINI_API_KEY`) → WinRT → Kokoro → SAPI; após cair
   para a reserva, o Speaker tenta a principal de novo em 60 s. Timbre `sexta/tts/fx.py` por presets
   (`ia_acolhedora`, `holograma`, `natural`, `personalizado`): EQ (calor/presença/ar), compressão suave,
   duplicação curta, cintilação nos agudos e ambiência curta — sem modulação em anel.
+- **Latência da fala:** trechos sintetizados em paralelo (`parallel` por provedor; Edge = 4), `trim_silence`
+  no início/fim de cada trecho, pausas de 80/160 ms, cache `data/tts_cache` (frases ≤ 160 caracteres, 400
+  arquivos) e `prewarm` das frases comuns da persona na inicialização.
+- **Logo e atualização:** `sexta/shell/icon.py` (logo vetorial próprio, ICO multi-tamanho), `webview.start(icon=)`
+  + `SetCurrentProcessExplicitAppUserModelID`; `ATUALIZAR.bat` → `installer.py --update` (sem perguntas,
+  atalhos com `--keep`, não reinstala o Ollama nem baixa modelo já instalado).
 - **Retomada:** o Speaker guarda o trecho não dito (`remainder`); o orquestrador guarda `resume_text` (15 min)
   e atende "pode continuar / onde você parou / o que você estava falando" sem precisar do modelo; pedido
   cortado antes da resposta é refeito.
@@ -515,7 +521,8 @@ Desenvolvimento: `py -3.11 -m venv .venv` · `.venv\Scripts\python -m pip instal
 | 03 | Pesquisa de voz (ElevenLabs × locais) e Obsidian; Kokoro como padrão; normalização e efeitos; anéis estilo próprio; cérebro Obsidian (vault, habilidades, learner noturno, anúncio, mapa neural 3D, aba Habilidades, 5 ferramentas). |
 | 04 (cont.) | Visual no estilo da referência do usuário: tema azul com grade, núcleo de fios de energia, rotina de bom dia com cartões narrados (agenda, clima, atenção, mercado, notícias) que se alinham em fileira; 115 testes. |
 | 04 | Perfil adaptativo (finanças/tecnologia/IA), mercado real (Yahoo/brapi/BCB), radar sempre ligado com avisos ilustrados, 13 feeds novos, 14 anéis animados no núcleo, catálogo de funções (`docs/06`), 112 testes. |
-| 05 | voz neural online gratuita (Edge: Thalita/Francisca/Antônio) com timbre "IA acolhedora" (sem modulação em anel, que soava metálica) e voz Gemini opcional; tema azul mais escuro; cérebro Ollama automático (escolhe o modelo instalado, liga o servidor oculto, pré-carrega o modelo); retomada após interrupção ("pode continuar"); segundo plano com instância única, animação de despertar, auto-ocultar e início com o Windows; instalador de 1 clique (`INSTALAR.bat` + `scripts/installer.py`, sem admin) e desinstalador; 126 testes. |
+| 05 | voz neural online gratuita (Edge: Francisca/Antônio) com timbre "IA acolhedora" (sem modulação em anel, que soava metálica) e voz Gemini opcional; tema azul mais escuro; cérebro Ollama automático (escolhe o modelo instalado, liga o servidor oculto, pré-carrega o modelo); retomada após interrupção ("pode continuar"); segundo plano com instância única, animação de despertar, auto-ocultar e início com o Windows; instalador de 1 clique (`INSTALAR.bat` + `scripts/installer.py`, sem admin) e desinstalador; 126 testes. |
+| 05 (cont.) | fala sem atrasos — trechos sintetizados em paralelo (até 4 requisições), silêncio do motor cortado, pausas menores, cache de frases curtas e pré-carregamento das saudações; só vozes pt-BR puras (as "Multilingual" liam trechos com fonética de espanhol): padrão Francisca, ritmo 1,06; logo próprio (barra de tarefas com ID de aplicativo próprio, bandeja, atalhos e aba); `ATUALIZAR.bat` (atualização rápida sem perguntas, preserva memória, configurações, atalhos e modelo); 130 testes. |
 | 03 (cont.) | Briefing narrado com janelas de vidro; toasts; HUD de vidro, grade holográfica, moldura e telemetria; sons WebAudio; voz com 1ª oração antecipada e pausas; bancada de voz; JSON Schema no Ollama; keep-awake; boot cinematográfico; normalização de datas e moedas; `medias/`; teste de notícias reais; proxy do sistema; 3 bugs corrigidos; documentação profissional. |
 
 O histórico detalhado, com cada decisão, está em `docs/LOG_DE_DESENVOLVIMENTO.md`. Os commits estão no

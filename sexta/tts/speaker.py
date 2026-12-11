@@ -19,6 +19,7 @@ import numpy as np
 from ..config import Settings
 from ..core.events import EventBus
 from .fx import apply_fx, envelope
+from .cache import TTSCache, trim_silence
 from .providers import NullTTS, TTSProvider, provider_chain
 
 log = logging.getLogger(__name__)
@@ -79,6 +80,7 @@ class Speaker:
         self.speaking = False
         self.muted = not settings.tts.speak   # True: mostra o texto em vez de falar
         self.remainder = ""                   # o que ficou por dizer na última fala interrompida
+        self.cache = TTSCache(settings.path("data/tts_cache"))
         self._primary_retry_at = 0.0          # após cair para um provedor reserva, tenta o principal de novo
 
     def set_chain(self, chain: list[TTSProvider]) -> None:
@@ -103,23 +105,35 @@ class Speaker:
                 pass
 
     async def _synth(self, text: str):
-        """Sintetiza com a cadeia de provedores; retorna (audio_fx, sr) ou None (sem voz disponível)."""
+        """Sintetiza com a cadeia de provedores; retorna (audio_fx, sr) ou None (sem voz disponível).
+        Frases curtas repetidas (saudações, confirmações) saem do cache: fala instantânea."""
         if self.provider is not self.chain[0] and self._primary_retry_at and time.monotonic() >= self._primary_retry_at:
             self.provider = self.chain[0]           # falha de rede costuma ser passageira: volta à voz principal
             self._primary_retry_at = 0.0
         while True:
+            p = self.provider
+            if isinstance(p, NullTTS):
+                return None
+            key = self.cache.key(p, text)
+            hit = self.cache.get(key)
+            if hit is not None:
+                raw, sr = hit
+                break
             try:
-                raw, sr = await asyncio.to_thread(self.provider.synthesize, text)
+                raw, sr = await asyncio.to_thread(p.synthesize, text)
+                raw = trim_silence(np.asarray(raw, dtype=np.float32), sr)
+                self.cache.put(key, raw, sr, text)
                 break
             except Exception as e:  # noqa: BLE001 — troca para o próximo provedor da cadeia
-                log.exception("Falha na síntese de voz (%s)", self.provider.name)
-                await self.bus.publish("speech.error", {"provider": self.provider.name, "error": str(e)})
-                idx = self.chain.index(self.provider) if self.provider in self.chain else -1
-                if idx < 0 or idx + 1 >= len(self.chain):
-                    return None
-                self.provider = self.chain[idx + 1]
-                self._primary_retry_at = time.monotonic() + 60
-                await self.bus.publish("voice.tts", self.status())
+                log.exception("Falha na síntese de voz (%s)", p.name)
+                if self.provider is p:              # trechos em paralelo: só o primeiro que falhar avança a cadeia
+                    await self.bus.publish("speech.error", {"provider": p.name, "error": str(e)})
+                    idx = self.chain.index(p) if p in self.chain else -1
+                    if idx < 0 or idx + 1 >= len(self.chain):
+                        return None
+                    self.provider = self.chain[idx + 1]
+                    self._primary_retry_at = time.monotonic() + 60
+                    await self.bus.publish("voice.tts", self.status())
                 if not self.enabled:
                     return None
         if raw.size == 0:
@@ -128,7 +142,8 @@ class Speaker:
         return audio, sr
 
     async def say(self, text: str) -> bool:
-        """Fala o texto frase a frase: sintetiza o próximo trecho enquanto o atual toca (menor latência).
+        """Fala o texto frase a frase. Os trechos seguintes são sintetizados EM PARALELO enquanto o atual toca
+        (voz online: várias requisições simultâneas), então não há espera entre as frases.
         Retorna False se foi interrompida."""
         text = text.strip()
         if not text:
@@ -140,13 +155,18 @@ class Speaker:
                 await self.bus.publish("speech.text", {"text": text})
                 return True
             chunks = split_sentences(text)
-            nxt = asyncio.ensure_future(self._synth(chunks[0]))
+            sem = asyncio.Semaphore(max(1, getattr(self.provider, "parallel", 1)))
+
+            async def job(c: str):
+                async with sem:
+                    return await self._synth(c)
+
+            jobs = [asyncio.ensure_future(job(c)) for c in chunks]
             self.speaking = True
             i = 0
             try:
                 for i, chunk in enumerate(chunks):
-                    res = await nxt
-                    nxt = asyncio.ensure_future(self._synth(chunks[i + 1])) if i + 1 < len(chunks) else None
+                    res = await jobs[i]
                     if res is None:  # nenhuma voz funcionou: mostra o restante como texto
                         await self.bus.publish("speech.text", {"text": " ".join(chunks[i:])})
                         return True
@@ -156,8 +176,8 @@ class Speaker:
                     audio, sr = res
                     if audio.size == 0:
                         continue
-                    if i + 1 < len(chunks):    # pausa natural entre trechos (os motores cortam o silêncio final)
-                        pause = 0.12 if chunk.endswith((",", "—", "–")) else 0.22
+                    if i + 1 < len(chunks):    # pausa curta e natural entre trechos (o silêncio do motor foi cortado)
+                        pause = 0.08 if chunk.endswith((",", "—", "–")) else 0.16
                         audio = np.concatenate([audio, np.zeros(int(sr * pause), dtype=audio.dtype)])
                     env = envelope(audio, sr, 30)
                     duration = len(audio) / sr
@@ -170,11 +190,28 @@ class Speaker:
                 self.remainder = " ".join(chunks[i:])   # tarefa cancelada (parar/barge-in) no meio da fala
                 raise
             finally:
-                if nxt is not None and not nxt.done():
-                    nxt.cancel()
+                for j in jobs:
+                    if not j.done():
+                        j.cancel()
                 self.speaking = False
                 await self.bus.publish("speech.end", {})
                 await self.bus.publish("audio.level", {"source": "tts", "level": 0.0})
+
+    async def prewarm(self, phrases: list[str]) -> None:
+        """Deixa no cache as frases mais comuns (saudação, "pois não?"), para a primeira resposta ser imediata."""
+        for ph in phrases:
+            for chunk in split_sentences(ph):            # o cache é por trecho, exatamente como say() fala
+                if not self.enabled or self.speaking:
+                    return
+                p = self.provider
+                key = self.cache.key(p, chunk)
+                if key is None or self.cache.get(key) is not None:
+                    continue
+                try:
+                    raw, sr = await asyncio.to_thread(p.synthesize, chunk)
+                    self.cache.put(key, trim_silence(np.asarray(raw, np.float32), sr), sr, chunk)
+                except Exception:  # noqa: BLE001 — sem rede agora: tenta de novo na próxima inicialização
+                    return
 
     async def _play_local(self, audio, sr, env, duration, text) -> bool:
         await self.bus.publish("speech.start", {"text": text, "duration": duration})

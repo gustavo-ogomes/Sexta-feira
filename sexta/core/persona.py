@@ -49,6 +49,17 @@ class Persona:
             return self.rng.choice([f"Sim, {t}?", f"Pois não, {t}.", "Estou ouvindo."]), False
         return self.rng.choice([f"{saud}, {t}. Como posso ajudar?", f"Estou aqui, {t}. Como posso ajudá-lo?"]), False
 
+    def common_phrases(self, now: dt.datetime) -> list[str]:
+        """Frases que a Sexta mais fala (pré-carregadas no cache de voz para sair sem atraso)."""
+        t, p = self.title, period(now)
+        out = [f"Sim, {t}?", "Pois não?", "Estou ouvindo.", f"Às ordens, {t}.", f"Pois não, {t}.",
+               f"Tudo bem, {t}. Estou à disposição."]
+        if p != "madrugada":
+            saud = {"manha": "Bom dia", "tarde": "Boa tarde", "noite": "Boa noite"}[p]
+            out += [f"{saud}, {t}. Como posso ajudar?", f"Estou aqui, {t}. Como posso ajudá-lo?",
+                    f"{saud}, {t}. Estou aqui. Separei as notícias das últimas horas — quer vê-las?"]
+        return out
+
     def wake_ack(self) -> str:
         return self.rng.choice([f"Sim, {self.title}?", "Pois não?", "Estou ouvindo.", f"Às ordens, {self.title}."])
 

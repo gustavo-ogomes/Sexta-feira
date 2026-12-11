@@ -67,8 +67,7 @@ body:not(.booting) #boot { opacity: 0; visibility: hidden; }
 /* ---------- topbar ---------- */
 .topbar { position: fixed; top: 0; left: 0; right: 0; height: var(--top-h); z-index: 10; display: flex; align-items: center; gap: 22px; padding: 0 18px; background: linear-gradient(180deg, rgba(3,6,11,.92), rgba(3,6,11,0)); }
 .brand { display: flex; align-items: center; gap: 12px; min-width: 210px; }
-.brand-glyph { width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--accent); position: relative; box-shadow: 0 0 14px rgba(65,227,255,.35), inset 0 0 10px rgba(65,227,255,.25); transition: border-color .4s; }
-.brand-glyph::after { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: var(--ice); box-shadow: 0 0 10px var(--accent); }
+.brand-glyph { width: 34px; height: 34px; border-radius: 50%; position: relative; background: url("/static/img/logo.png") center / contain no-repeat; box-shadow: 0 0 16px rgba(90,170,255,.45); }
 .brand-name { font: 700 18px var(--f-title); letter-spacing: .32em; color: var(--ice); }
 .brand-sub { font: 400 10px var(--f-mono); color: var(--muted); letter-spacing: .08em; }
 .chips { display: flex; gap: 8px; }

@@ -54,10 +54,13 @@ narrados pela voz) e gerar capturas dele, rode `python scripts/news_live_test.py
 Sem administrador, sem alterar Registro, antivírus ou políticas de segurança. Para remover: Menu Iniciar →
 **Desinstalar SEXTA-FEIRA** (pergunta se a memória deve ser mantida; o padrão é manter).
 
+**Atualizar:** extraia o ZIP da versão nova e dê duplo clique em **`ATUALIZAR.bat`** (sem perguntas; mantém
+memória, configurações, atalhos e o modelo de IA).
+
 Instalação manual (desenvolvimento): `py -3.11 -m venv .venv`, `.venv\Scripts\python -m pip install -r requirements.txt`,
 `.venv\Scripts\python scripts\download_models.py vosk whisper` e `.venv\Scripts\python -m sexta`.
 
-**Voz:** neural online gratuita (Thalita/Francisca/Antônio, as vozes da leitura em voz alta do Edge) com o timbre
+**Voz:** neural online gratuita (Francisca ou Antônio, vozes pt-BR da leitura em voz alta do Edge) com o timbre
 **"IA acolhedora"** — presença, calor e um brilho digital sutil, sem som metálico. Troque voz e timbre em
 Sistema → Ajustes; sem internet ela cai para a voz do Windows/Kokoro.
 

@@ -74,8 +74,8 @@ class FXCfg(_M):
 class TTSCfg(_M):
     provider: str = "edge"
     fallback: list[str] = Field(default_factory=lambda: ["gemini", "winrt", "kokoro", "sapi", "null"])
-    voice: str = "pt-BR-ThalitaMultilingualNeural"
-    rate: float = 1.0
+    voice: str = "pt-BR-FranciscaNeural"
+    rate: float = 1.06
     pitch_hz: int = -4              # edge: tom um pouco mais grave soa mais "assistente"
     volume: float = 0.9
     speak: bool = True             # False: responde só com texto (ajustável no painel Sistema)

@@ -41,8 +41,8 @@ model_dir = "data/models/whisper"
 [tts]
 provider = "edge"               # edge (neural online, grátis) | gemini | kokoro | winrt | sapi | piper | elevenlabs | null
 fallback = ["gemini", "winrt", "kokoro", "sapi", "null"]  # usados se o principal não estiver disponível ou falhar
-voice = "pt-BR-ThalitaMultilingualNeural"  # edge: pt-BR-ThalitaMultilingualNeural · pt-BR-FranciscaNeural · pt-BR-AntonioNeural
-rate = 1.0
+voice = "pt-BR-FranciscaNeural"  # edge: pt-BR-FranciscaNeural (fem.) · pt-BR-AntonioNeural (masc.) — só vozes pt-BR puras
+rate = 1.06                     # ritmo da fala (1.0 = normal)
 pitch_hz = -4                   # edge: ajuste de tom (Hz); levemente grave = timbre de assistente
 volume = 0.9
 speak = true                    # false: responde só com texto (também no painel Sistema)

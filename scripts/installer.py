@@ -13,6 +13,7 @@ O que faz, nesta ordem (mostrando cada etapa):
 
 Nada fora destas pastas é alterado: sem Registro, sem políticas de segurança, sem antivírus, sem admin.
 Opções: --yes (aceita os padrões sem perguntar) · --dir PASTA · --no-ollama · --no-start · --desktop
+         --update (ATUALIZAR.bat: rápida, sem perguntas; mantém memória, configurações, atalhos e modelo)
 """
 from __future__ import annotations
 
@@ -199,6 +200,15 @@ def download(url: str, dest: Path) -> None:
     os.replace(tmp, dest)
 
 
+def installed_models() -> set[str]:
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open("http://127.0.0.1:11434/api/tags", timeout=3) as r:
+            return {m.get("name", "") for m in json.loads(r.read()).get("models", [])}
+    except (OSError, ValueError):
+        return set()
+
+
 def setup_ollama(target: Path, want: bool) -> str | None:
     exe = ollama_exe()
     if exe is None:
@@ -234,6 +244,11 @@ def setup_ollama(target: Path, want: bool) -> str | None:
     print(f"  Memória RAM: {ram:.0f} GB · espaço livre: {free:.0f} GB")
     if free < 8:
         print("  ⚠ Pouco espaço em disco: o modelo precisa de 3 a 7 GB.")
+    have = installed_models()
+    for model in model_candidates(ram):
+        if model in have:
+            print(f"  Modelo {model} já instalado: nada a baixar.")
+            return model
     for model in model_candidates(ram):
         print(f"  Baixando o modelo {model} (vários GB; só na primeira vez)…")
         if run([str(exe), "pull", model]) == 0:
@@ -256,7 +271,11 @@ def stop_running(target: Path) -> None:
                                      headers={"Content-Type": "application/json", "X-Sexta-Control": data["token"]})
         urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=2)
         print("  A Sexta estava aberta: fechando para atualizar…")
-        time.sleep(3)
+        for _ in range(30):                    # ela apaga instance.json ao terminar de fechar
+            time.sleep(0.5)
+            if not info.exists():
+                break
+        time.sleep(1.5)                        # tempo para o Windows liberar os arquivos do .venv
     except (OSError, ValueError, KeyError):
         pass
 
@@ -275,8 +294,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-ollama", action="store_true")
     ap.add_argument("--no-start", action="store_true")
     ap.add_argument("--desktop", action="store_true")
+    ap.add_argument("--update", action="store_true", help="atualização rápida: sem perguntas, mantém tudo como está")
     a = ap.parse_args(argv)
-    ASSUME_YES = a.yes
+    ASSUME_YES = a.yes or a.update
     if not ((3, 11) <= sys.version_info[:2] <= (3, 13)):
         print(f"Python {sys.version.split()[0]} não suportado: use 3.11, 3.12 ou 3.13.")
         return 1
@@ -288,6 +308,13 @@ def main(argv: list[str] | None = None) -> int:
     print("  Sem administrador · nada fora desta pasta e dos atalhos é alterado")
     print("=" * 60)
     update = (target / MARKER).exists()
+    if a.update and not update:
+        print("  A SEXTA-FEIRA ainda não está instalada neste computador: fazendo a instalação completa.")
+        a.update = False
+        ASSUME_YES = a.yes
+    if a.update and SRC == target:
+        print("  Rode o ATUALIZAR.bat da pasta da versão NOVA (o ZIP extraído), não da pasta instalada.")
+        return 1
 
     title(1, total, "Copiando o programa" + (" (atualização: memória e configurações preservadas)" if update else ""))
     stop_running(target)
@@ -313,24 +340,28 @@ def main(argv: list[str] | None = None) -> int:
     run([str(py), str(target / "scripts" / "download_models.py"), "vosk", "whisper"], cwd=str(target))
 
     title(4, total, "Cérebro de IA local (Ollama)")
-    model = setup_ollama(target, not a.no_ollama)
+    model = setup_ollama(target, not a.no_ollama and not (a.update and ollama_exe() is None))
     user_toml = target / "config" / "user.toml"
     if model:
         if toml_set_if_missing(user_toml, "llm.ollama", "model", model):
             print(f"  Modelo configurado: {model}")
         else:
             print("  Seu config/user.toml já define um modelo: mantido.")
-    if not toml_has_key(user_toml.read_text(encoding="utf-8") if user_toml.exists() else "", "assistant", "city"):
+    if not a.update and not toml_has_key(user_toml.read_text(encoding="utf-8") if user_toml.exists() else "",
+                                         "assistant", "city"):
         city = ask_text("Sua cidade, para a previsão do tempo (Enter para pular):")
         if city:
             toml_set_if_missing(user_toml, "assistant", "city", city[:60])
 
     title(5, total, "Atalhos (Menu Iniciar, iniciar com o Windows)")
     args = [str(py), "-m", "sexta.shell.autostart", "install"]
-    if a.desktop or ask("Criar atalho na Área de Trabalho também?", default=False):
-        args.append("--desktop")
-    if not ask("Iniciar a Sexta automaticamente com o Windows (oculta, em segundo plano)?"):
-        args.append("--no-startup")
+    if a.update:
+        args.append("--keep")                  # atualização: mantém os atalhos como o usuário deixou
+    else:
+        if a.desktop or ask("Criar atalho na Área de Trabalho também?", default=False):
+            args.append("--desktop")
+        if not ask("Iniciar a Sexta automaticamente com o Windows (oculta, em segundo plano)?"):
+            args.append("--no-startup")
     run(args, cwd=str(target))
 
     title(6, total, "Pronto")

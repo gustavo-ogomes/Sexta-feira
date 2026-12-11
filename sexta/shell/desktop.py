@@ -182,7 +182,29 @@ class DesktopShell:
         self.app.bus.subscribe("window.mode", self.on_window_mode)
         self.start_tray()
         self.start_hotkey()
-        webview.start(debug=False, private_mode=False, storage_path=str(s.path("data/webview")))
+        icon = self._prepare_icon()
+        kw = {"icon": str(icon)} if icon else {}
+        try:
+            webview.start(debug=False, private_mode=False, storage_path=str(s.path("data/webview")), **kw)
+        except TypeError:   # pywebview antigo sem o parâmetro icon
+            webview.start(debug=False, private_mode=False, storage_path=str(s.path("data/webview")))
+
+    def _prepare_icon(self):
+        """Logo próprio na barra de tarefas: ID de aplicativo separado do Python + ícone da janela."""
+        icon = None
+        try:
+            from .icon import save_ico
+            icon = save_ico(self.app.settings.path("data/sexta.ico"))
+        except Exception:  # noqa: BLE001 — sem Pillow: fica o ícone padrão
+            log.info("Ícone indisponível", exc_info=True)
+        if sys.platform == "win32":
+            try:
+                import ctypes
+                # Sem isto o Windows agrupa a janela com o pythonw.exe e mostra o ícone do Python.
+                ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("SextaFeira.Assistente")
+            except Exception:  # noqa: BLE001
+                pass
+        return icon
 
     def _on_closing(self) -> bool:
         if self._quitting:

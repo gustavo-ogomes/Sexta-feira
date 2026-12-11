@@ -12,6 +12,7 @@ em editor de imagem.
 | `05_habilidades.jpg` | Aba de habilidades aprendidas no estudo autônomo, com revisão e aprovação. |
 | `06_tema_escuro.png` | Tema azul-escuro com grade e núcleo de fios de energia (padrão). |
 | `07_ajustes_de_voz.png` | Painel Sistema: escolha da voz neural, do timbre ("IA acolhedora") e "iniciar com o Windows". |
+| `09_logo.png` | Logo da Sexta em 256, 128, 48, 32 e 16 px (versão simplificada nos tamanhos pequenos). |
 | `08_despertar.png` | Animação de despertar quando o painel é chamado a partir da bandeja (segundo plano). |
 
 ## Notícias reais
