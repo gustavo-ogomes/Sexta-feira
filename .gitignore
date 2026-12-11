@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# Segredos e dados locais
+.env
+.env.*
+!.env.example
+config/user.toml
+data/
+*.db
+*.db-*
+*.log
+
+# Modelos baixados
+models/
+
+# SO / editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+node_modules/
