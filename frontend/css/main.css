@@ -118,7 +118,7 @@ button.chip:hover { border-color: var(--cyan); }
 .stage { position: fixed; z-index: 4; left: 50%; transform: translateX(-50%); top: 74vh; width: min(640px, 60vw); text-align: center; pointer-events: none; transition: opacity .5s, top .8s var(--ease); }
 .state-label { font: 600 13px var(--f-title); letter-spacing: .6em; color: var(--accent); text-shadow: 0 0 14px var(--accent); transition: color .4s; }
 .state-detail { font: 400 11px var(--f-mono); color: var(--muted); min-height: 16px; margin-top: 4px; }
-.caption { margin-top: 12px; font: 300 19px/1.45 var(--f-body); color: var(--ice); min-height: 56px; text-shadow: 0 0 20px rgba(3,6,11,.9); }
+.caption { margin-top: 12px; font: 300 19px/1.45 var(--f-body); color: var(--ice); min-height: 56px; text-shadow: 0 0 20px rgba(3,6,11,.9); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 .caption.user { color: #9cc9ff; font-style: italic; }
 
 /* ---------- entrada ---------- */
