@@ -81,11 +81,12 @@ Validação de falso positivo: Vosk retorna confiança por palavra; exigimos con
 
 | Opção | Licença | Custo | Local | pt-BR | Observações |
 |---|---|---|---|---|---|
-| **Windows SAPI 5** (vozes "Maria", "Daniel"…) | incluso no Windows | grátis | sim | sim | Sempre disponível; robótico; renderizável para WAV (permite efeitos e medir amplitude). |
+| **Kokoro-82M** via `kokoro-onnx` — **adotado como padrão** | código MIT / modelo e vozes Apache-2.0 | grátis | sim | `pf_dora` (fem.), `pm_alex`, `pm_santa` (masc.) | Medido: RTF 0,27 em CPU (int8, 88 MB); fonemas via espeak-ng (GPL-3.0). |
+| **Windows WinRT/SAPI** (vozes "Francisca", "Maria"…) | incluso no Windows | grátis | sim | sim | Reserva automática; menos natural; renderizável para WAV. |
 | **Piper** (`piper-tts` 1.9) | **GPL-3.0-or-later** ✅ (código); vozes do repositório rhasspy marcadas MIT ⚠️ (cada voz tem *model card* próprio) | grátis | sim | `pt_BR-faber-medium` (masc.), outras | Rápido em CPU, natural. GPL não é problema para uso pessoal (não distribuímos binário fechado). |
-| **Kokoro-82M** via `kokoro-onnx` | código MIT ⚠️ / modelo Apache-2.0 ⚠️ | grátis | sim | `pf_dora` (fem.), `pm_alex`, `pm_santa` (masc.) | Mais natural que Piper; ~300 MB; usa espeak-ng (GPL) para fonemas. |
+| Qwen3-TTS | Apache-2.0 | grátis | sim (GPU) | sim | *Voice design* por descrição; candidato para a voz própria futura com GPU. |
 | ElevenLabs | proprietária | **pago/créditos** | não | excelente | **Não usado nesta sessão** (sem créditos). Provedor implementado, desativado por padrão. |
-| edge-tts | LGPL/GPL ⚠️; usa serviço não oficial da Microsoft | grátis | não | ótimo | Frágil (endpoint não oficial). Não incluído. |
+| edge-tts | LGPL/GPL ⚠️; usa serviço não oficial da Microsoft | grátis | não | ótimo | Frágil (quebrou em out/2026, corrigido na 7.3.x). Não incluído. |
 | Coqui XTTS | código MPL; **modelo CPML não comercial** | grátis p/ uso pessoal | sim (GPU recomendada) | sim, com clonagem | Clonagem só com voz própria/autorizada. Futuro. |
 
 **"Levemente robótica":** em vez de depender da voz, aplicamos uma **cadeia de efeitos DSP própria**
@@ -194,3 +195,28 @@ janela via pywebview. A mesma UI abre em qualquer navegador para desenvolvimento
 | APIs gratuitas mudam | Provedores plugáveis, cadeia de fallback, nenhuma dependência obrigatória paga |
 | Feeds RSS mudam de endereço | Lista em configuração editável + verificação de saúde (`scripts/check_feeds.py`) |
 | Consumo em standby | Só wake word ativo; UI escondida não renderiza animações (`visibilitychange`) |
+
+## 12. Atualização da pesquisa (sessão 03, dez/2026)
+
+Relatório completo de voz e Obsidian: `reports/Voz e Obsidian para Sexta feira.md`. Novos pontos verificados:
+
+| Tema | Achado | Decisão no projeto |
+|---|---|---|
+| Saída estruturada no Ollama | `/api/chat` aceita `format` com JSON Schema completo; a resposta vem em `message.content` e deve ser validada; também via `response_format` na rota compatível com OpenAI; a nuvem do Ollama não suporta. ([docs](https://docs.ollama.com/capabilities/structured-outputs), [blog](https://ollama.com/blog/structured-outputs)) | O estudo autônomo envia `SKILL_SCHEMA` quando o provedor é Ollama; a validação própria continua obrigatória. |
+| Modelo local para pt-BR + ferramentas | Sem benchmark público específico de *tool calling* em português; avaliações gerais apontam Qwen3 8B/14B como mais consistentes, Gemma grande demais para 8 GB. ([Docker](https://www.docker.com/blog/local-llm-tool-calling-a-practical-evaluation/)) | Mantido `qwen3:8b` (4B em PCs modestos); validar no Windows com as frases de `tests/test_routes.py`. |
+| Manter o PC acordado à noite | `SetThreadExecutionState(ES_CONTINUOUS \| ES_SYSTEM_REQUIRED)` adia a suspensão por ociosidade sem mudar o plano de energia; sem `ES_CONTINUOUS` só reinicia o timer; em *Modern Standby* na bateria o pedido pode ser ignorado. ([Microsoft](https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-setthreadexecutionstate), [energia](https://learn.microsoft.com/windows/win32/power/about-power-management)) | Opção `[learning] keep_awake` (desligada por padrão), ativa só de 3 h antes da janela até o fim do estudo. |
+| Vidro (`backdrop-filter`) no WebView2 | WebView2 renderiza com GPU por padrão e a Microsoft recomenda animar via CSS; sem aceleração (ex.: área de trabalho remota) o desfoque fica lento. ([WebView2](https://learn.microsoft.com/microsoft-edge/webview2/concepts/performance)) | Animações em CSS/Canvas; opção "Efeitos leves" e suporte a `prefers-reduced-motion`. |
+| Obsidian | Gratuito inclusive para uso comercial desde 20/02/2025; cofre = pasta de Markdown; plugin Local REST API (MIT) desnecessário para leitura local. | Cérebro = pasta própria lida/escrita direto em disco; índice FTS5 próprio; nenhum plugin obrigatório. |
+| Inteligibilidade da voz | Teste automático de ida e volta (TTS → STT) exige modelos de STT; servidores de modelos bloqueados no ambiente de desenvolvimento. | Bancada `scripts/voice_check.py` mede desempenho e níveis; teste de ida e volta fica para o Windows. |
+
+### Voz própria — caminho técnico recomendado
+
+1. **Voz original e autorizada:** locutor contratado com consentimento por escrito, ou voz sintética desenhada
+   (sem imitar pessoas ou personagens).
+2. **Dados:** 1–3 h de fala pt-BR limpa (22,05 kHz, mono, sem música/ruído), frases variadas cobrindo números,
+   siglas e entonação de perguntas; transcrição revisada.
+3. **Modelo:** Piper (VITS) — treino oficial a partir de um *checkpoint* pt-BR existente (ajuste fino, horas em
+   GPU de consumo) e exportação ONNX; alternativa com GPU: Qwen3-TTS (Apache-2.0).
+4. **Integração:** o pipeline já aceita qualquer provedor `synthesize(texto) → (float32, sr)`; basta apontar `voice`
+   para o novo `.onnx` e rodar `scripts/voice_check.py` para comparar RTF e níveis com o Kokoro.
+

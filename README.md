@@ -1,23 +1,63 @@
 # SEXTA-FEIRA — assistente pessoal inteligente para Windows
 
-Assistente de desktop com interface cinematográfica, núcleo animado, ativação por voz, IA intercambiável
-(local via Ollama ou APIs compatíveis), memória persistente, notícias, pesquisa na web, automação segura do
-Windows, Spotify, lembretes e previsão do tempo. Tudo com tecnologias gratuitas. Nome interno: **SEXTA-FEIRA** (proposta definitiva:
-**ASTÉRIA**, ver `docs/04_IDENTIDADE_E_DESIGN.md`).
+Assistente de desktop com interface holográfica, ativação por voz, IA local intercambiável, memória persistente,
+um **cérebro em Obsidian que aprende habilidades sozinho**, notícias narradas, pesquisa na web, automação segura do
+Windows, Spotify, lembretes e previsão do tempo. 100 % tecnologias gratuitas; nada depende de serviço pago.
 
-> Estado atual e o que funciona de verdade: `docs/STATUS_DO_PROJETO.md` e `docs/05_TESTES_E_LIMITACOES.md`.
+Nome interno: **SEXTA-FEIRA** (proposta de nome definitivo: **ASTÉRIA**, ver `docs/04_IDENTIDADE_E_DESIGN.md`).
+
+![Tela principal: núcleo holográfico, telemetria real e conversa](docs/img/principal.jpg)
+
+| Apresentação de notícias | Mapa neural do cérebro |
+|---|---|
+| ![Briefing: a notícia narrada no centro, as anteriores acomodadas nas laterais](docs/img/briefing_noticias.jpg) | ![Habilidades, temas e notas ligados como neurônios](docs/img/mapa_neural.jpg) |
+
+> O que funciona de verdade, o que foi testado e onde: `docs/STATUS_DO_PROJETO.md` e `docs/05_TESTES_E_LIMITACOES.md`.
+
+## Destaques
+
+- **Voz natural e local** — Kokoro-82M (voz `pf_dora`) gera a fala a partir do texto que a IA produz, sem frases
+  gravadas; normalizador pt-BR (números, horas, R$, siglas), fala trecho a trecho com a 1ª oração em ~1 s,
+  interrupção imediata ("pare", Esc, ■). Reservas automáticas: vozes do Windows (WinRT/SAPI).
+- **IA intercambiável** — Ollama local (padrão `qwen3:8b`) → qualquer API compatível com OpenAI → modo offline por
+  regras. Ferramentas com argumentos validados; a IA nunca tem acesso a terminal.
+- **Cérebro em Obsidian** — cofre próprio `data/cerebro` + seu cofre (somente leitura). À noite, com o PC ocioso,
+  ela pesquisa, sintetiza e grava **habilidades** validadas; de manhã conta o que aprendeu e mostra o mapa neural.
+- **Notícias narradas** — RSS de fontes confiáveis, deduplicação, data de publicação × data do fato; no modo
+  *briefing* a notícia falada fica no centro e as anteriores viram janelas de vidro nas laterais.
+- **Automação segura** — abrir/fechar apps, janelas, mídia, volume, arquivos (busca, leitura, organização), capturas
+  de tela, lembretes. Ações sensíveis exigem autorização específica, com arquivo, local, operação e consequências.
+- **Interface** — núcleo holográfico 3D com 9 estados, painéis de vidro, telemetria real (CPU/RAM/discos com
+  histórico), notificações flutuantes, temas ciano/âmbar/carmesim, modo compacto, modo de efeitos leves.
 
 ## Instalação (Windows 10/11)
 
 1. Instale **Python 3.11–3.13** (marque "Add to PATH").
-2. Execute `scripts\install_windows.bat` (cria `.venv`, instala dependências, baixa o modelo Vosk pt de 31 MB).
+2. Execute `scripts\install_windows.bat` — cria `.venv`, instala dependências e baixa os modelos locais
+   (Vosk pt, 31 MB; Kokoro int8, ~90 MB).
 3. **IA local (recomendado):** instale o [Ollama](https://ollama.com) e rode `ollama pull qwen3:8b`
    (PCs com menos de 16 GB de RAM: `qwen3:4b` e ajuste `[llm.ollama] model` em `config/user.toml`).
-   Sem Ollama, o assistente funciona em **modo limitado** (comandos diretos, sem conversa livre).
-4. Inicie com `scripts\run_windows.bat` (ou `python -m sexta`).
+   Sem Ollama o assistente funciona em **modo limitado** (comandos diretos, sem conversa livre nem estudo).
+4. Rode `python scripts\doctor.py` (diagnóstico, só leitura) e inicie com `scripts\run_windows.bat`.
+5. Opcional: abra a pasta `data\cerebro` no Obsidian ("Abrir pasta como cofre") para ver o cérebro.
 
-Primeira ativação: diga **"Sexta-feira, hora de trabalhar"** (depois, só "Sexta-feira"), ou use
-**Ctrl+Alt+Espaço**, o botão de microfone ou digite na barra inferior.
+Primeira ativação: diga **"Sexta-feira, hora de trabalhar"** (depois, só "Sexta-feira"), use **Ctrl+Alt+Espaço**,
+o botão de microfone ou digite na barra inferior.
+
+## Comandos de exemplo
+
+| Diga ou digite | O que acontece |
+|---|---|
+| "Me conte as notícias" | Briefing narrado, uma notícia por vez no centro da tela |
+| "Mostre as notícias de tecnologia" | Panorama em cartões, filtrável |
+| "Como está o tempo em Curitiba?" | Previsão (Open-Meteo, sem chave) |
+| "Me lembre em 20 minutos de tirar o bolo" | Lembrete persistente com aviso falado |
+| "Coloque Highway to Hell" | Spotify (API com Premium, ou busca no app) |
+| "Traga o Chrome para frente" / "Mostre a área de trabalho" | Controle de janelas |
+| "Encontre o PDF que eu salvei ontem" | Busca nas pastas permitidas |
+| "Estude sobre fotografia noturna" | Sessão de estudo agora; avisa quando aprender |
+| "Mostre seu mapa neural" / "Quais habilidades você tem?" | Mapa 3D / aba Habilidades |
+| "Procure nas minhas notas orçamento" | Busca no seu cofre Obsidian (só leitura) |
 
 ## Execução
 
@@ -26,42 +66,59 @@ Primeira ativação: diga **"Sexta-feira, hora de trabalhar"** (depois, só "Sex
 | `python -m sexta` | Janela desktop (pywebview) + bandeja + atalho global |
 | `python -m sexta --standby` | Inicia oculto na bandeja, aguardando a palavra de ativação |
 | `python -m sexta --compact` | Janela compacta sempre visível |
-| `python -m sexta --browser` | Interface no navegador (desenvolvimento) |
-| `python -m sexta --no-window --no-voice` | Só o núcleo (testes) |
-| `python scripts/create_shortcut.py [--desktop]` | Cria atalho com ícone no Menu Iniciar (e na Área de Trabalho) |
-| `python scripts/doctor.py` | Diagnóstico: dependências, microfone, modelos, voz, Ollama (só lê, não altera nada) |
-| `python -m pytest` | Testes automatizados (59) |
+| `python -m sexta --browser --no-voice` | Interface no navegador (desenvolvimento em qualquer SO) |
+| `python scripts/doctor.py` | Diagnóstico de dependências, microfone, modelos, voz e Ollama |
+| `python scripts/voice_check.py` | Bancada de voz: RTF, latência, níveis e WAVs de um corpus pt-BR |
+| `python scripts/create_shortcut.py [--desktop]` | Atalho com ícone no Menu Iniciar (e na Área de Trabalho) |
 | `python scripts/check_feeds.py` | Verifica os feeds de notícias |
-| `python scripts/download_models.py vosk whisper piper kokoro` | Baixa modelos locais |
-| `python scripts/fixture_feeds.py` | Feeds RSS de teste (dados fictícios) para testar o painel offline |
+| `python scripts/download_models.py vosk kokoro [whisper piper]` | Baixa modelos locais |
+| `python -m pytest` | Testes automatizados (99) |
 
 ## Configuração
 
-- `config/default.toml` — padrão versionado (comentado). Para personalizar, crie `config/user.toml` só com as
-  chaves que mudam (ex.: `[assistant] name = "ASTÉRIA"`).
+- `config/default.toml` — padrão versionado e comentado. Personalize em `config/user.toml`, só com as chaves que
+  mudam (ex.: `[assistant] name = "ASTÉRIA"`, `[obsidian] vault_path = "D:/Notas"`, `[learning] interests = [...]`).
 - `.env` — segredos (copie de `.env.example`). Nunca vai para o Git.
 - Pastas que o assistente pode procurar/ler: `[security] allowed_roots`.
+- Painel ⚙ **Sistema**: diagnóstico ao vivo, falar/silenciar, barge-in, tema, efeitos leves.
+
+## Segurança
+
+- A IA **não** tem shell/terminal e não executa scripts. Cada ação é uma ferramenta com argumentos validados
+  (pydantic), nível de risco e registro em auditoria.
+- Arquivos pessoais: mover, renomear e excluir exigem **autorização por clique** mostrando arquivo, local, operação e
+  consequências; vale só para aquela operação (vínculo por hash). Exclusão vai para a Lixeira.
+- Conteúdo da web e de habilidades ainda não aprovadas "contamina" o turno: qualquer ação passa a pedir confirmação.
+- O cérebro só grava dentro de `data/cerebro`; seu cofre é somente leitura; `.obsidian/` é bloqueada.
+- Sem créditos pagos: ElevenLabs fica desligado por padrão (dupla trava); nada de compras no Spotify.
+- "Pare", Esc ou ■ interrompem fala, ferramenta e confirmações pendentes imediatamente.
 
 ## Estrutura
 
 ```
-sexta/        núcleo Python (core, brain, tools, security, memory, news, web, voice, tts, server, shell)
-frontend/     interface (HTML/CSS/JS sem build; Canvas 2D; fontes OFL embutidas)
-config/       configuração padrão
-scripts/      instalação, execução, modelos, verificação de feeds, feeds de teste
-tests/        pytest
-docs/         pesquisa, stack, arquitetura, design, testes/limitações, status, log, voz, Spotify
+sexta/        núcleo Python: core (orquestrador, estados, persona), brain (agente, provedores, cérebro, aprendizado),
+              tools (ferramentas), security, memory, news, web, voice, tts, server, shell
+frontend/     interface sem build (HTML/CSS/JS, Canvas 2D; fontes OFL embutidas)
+config/       configuração padrão comentada
+scripts/      instalação, diagnóstico, modelos, bancada de voz, feeds
+tests/        pytest (unidade e integração com servidores falsos)
+docs/         pesquisa, stack, arquitetura, design, testes, status, log, voz, cérebro, Spotify, ADRs
 ```
 
 ## Documentação
 
-`docs/01_PESQUISA_TECNICA.md` · `docs/02_STACK_TECNOLOGICA.md` · `docs/03_ARQUITETURA.md` ·
-`docs/04_IDENTIDADE_E_DESIGN.md` · `docs/05_TESTES_E_LIMITACOES.md` · `docs/VOZ.md` · `docs/CEREBRO.md` · `docs/SPOTIFY.md` ·
-`HANDOFF_CODEX.md`
+| Documento | Conteúdo |
+|---|---|
+| `docs/01_PESQUISA_TECNICA.md` | Pesquisa e viabilidade (voz, IA, memória, Windows, riscos) com fontes |
+| `docs/02_STACK_TECNOLOGICA.md` | Tecnologias, versões, licenças e requisitos de máquina |
+| `docs/03_ARQUITETURA.md` | Módulos, fluxo de dados, protocolo UI↔núcleo, estados, segurança |
+| `docs/04_IDENTIDADE_E_DESIGN.md` | Nome, personalidade, linguagem visual |
+| `docs/05_TESTES_E_LIMITACOES.md` | Matriz de testes, medições e limitações conhecidas |
+| `docs/VOZ.md` · `docs/CEREBRO.md` · `docs/SPOTIFY.md` | Guias específicos |
+| `docs/STATUS_DO_PROJETO.md` · `docs/LOG_DE_DESENVOLVIMENTO.md` · `HANDOFF_CODEX.md` | Estado, histórico e passagem de bastão |
 
-## Segurança (resumo)
+## Licenças
 
-Sem shell/terminal para a IA. Toda ação passa por uma ferramenta com argumentos validados e nível de risco.
-Fechar apps e criar arquivos pedem confirmação; mover/renomear/excluir arquivos pedem confirmação detalhada
-**só por clique**, válida para aquela operação exata; exclusão vai para a Lixeira. Conteúdo da web é tratado
-como não confiável. Tudo é auditado (gaveta "memória" → registro de operações). Esc/■/"pare" interrompem tudo.
+Código do projeto para uso pessoal. Dependências com licenças permissivas (MIT/Apache/BSD/OFL), exceto
+`phonemizer`/espeak-ng (GPL-3.0), usados pelo Kokoro para fonemização — sem impacto no uso pessoal; avaliar antes de
+qualquer distribuição. Detalhes em `docs/02_STACK_TECNOLOGICA.md`.

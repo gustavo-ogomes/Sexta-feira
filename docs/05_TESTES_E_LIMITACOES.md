@@ -1,7 +1,8 @@
 # 05 — Testes e limitações
 
 Ambiente de desenvolvimento: contêiner Linux sem áudio, sem Windows e com rede restrita a registros de pacotes.
-Por isso cada item abaixo diz **como** foi verificado.
+Por isso cada item abaixo diz **como** foi verificado. Suíte automatizada: **99 testes** (`python -m pytest`, ~9 s),
+compilação verificada também em Python 3.11 (`python3.11 -m compileall sexta scripts tests`).
 
 ## Legenda
 ✅ funcionando e testado aqui · 🟡 implementado, testado parcialmente (simulação local/protocolo) — **validar no Windows** ·
@@ -21,7 +22,7 @@ Por isso cada item abaixo diz **como** foi verificado.
 | Agente com tool calling | ✅ | pytest com provedor roteirizado |
 | Ollama (streaming, tools, `think:false`, `tool_name`) | 🟡 | pytest contra servidor falso que imita a API; **não houve Ollama real** |
 | Provedor OpenAI-compatível | 🟡 | pytest contra servidor falso |
-| Modo limitado offline (roteador pt-BR) | ✅ | pytest (11 frases do prompt original) |
+| Modo limitado offline (roteador pt-BR) | ✅ | pytest parametrizado (`tests/test_routes.py`, 25 frases + frase desconhecida) |
 | Abrir apps (Menu Iniciar + aliases), fechar apps (WM_CLOSE → terminate), URLs, pastas | 🟡 | correspondência de nomes em pytest; chamadas Win32 não executáveis aqui |
 | Mídia/volume (teclas virtuais, pycaw) | 🟡 | só Windows |
 | Captura de tela (Win+PrtSc / Win+Shift+S, oculta a janela antes) | 🟡 | só Windows; roteamento em pytest manual |
@@ -42,15 +43,23 @@ Por isso cada item abaixo diz **como** foi verificado.
 | Previsão do tempo (Open-Meteo) | 🟡 | sem rede externa aqui; caminho sem cidade em pytest |
 | Leitura de DOCX/ODT / PDF (pypdf) | ✅ DOCX/ODT / 🟡 PDF com texto | pytest; PDF só testado com página em branco |
 | Janela pywebview, bandeja, atalho global, autostart | 🟡 | só Windows |
-| Kokoro (pf_dora, int8) + normalizador pt-BR | ✅ Linux / 🟡 Windows | síntese real no contêiner (RTF ≈0,36); pytest do normalizador |
+| Kokoro (pf_dora, int8) + normalizador pt-BR | ✅ Linux / 🟡 Windows | bancada `scripts/voice_check.py`: 12 frases, RTF mediano 0,27, sem clipping; pytest do normalizador |
+| 1ª oração falada antes + pausas naturais entre trechos | ✅ | pytest (`test_split_sentences_speaks_first_clause_early`) e bancada (1º trecho 2,4 s → 1,3 s) |
+| Briefing de notícias (foco central, janelas laterais, interrupção) | ✅ | pytest (ordem de `news.focus`, narração) + Playwright com Kokoro real tocando pela interface |
+| Notificações flutuantes (habilidade, estudo, lembrete, notícias) | ✅ | Playwright |
+| Saída estruturada no estudo (JSON Schema → Ollama) | ✅ protocolo / 🟡 Ollama real | pytest contra servidor falso |
+| Manter acordado durante o estudo (`keep_awake`) | ✅ agenda / 🟡 Win32 | pytest da janela de horário; chamada Win32 só no Windows |
 | Cérebro: índice do cofre, habilidades, validação, grafo | ✅ | pytest (`tests/test_brain_learning.py`) |
 | Estudo autônomo (agenda, sessão, anúncio ao acordar) | ✅ simulado / 🟡 real | provedor roteirizado + web falsa; falta Ollama + internet reais |
 | Mapa neural 3D e aba Habilidades | ✅ | Playwright headless, sem erros de console |
 
-## Desempenho (estimado, a medir no Windows)
-- Standby: só captura de áudio + Vosk com gramática (esperado < 5% de um núcleo). UI oculta pausa a animação
-  (`visibilitychange`).
-- Interface ativa: Canvas 2D com ~200 partículas, 1 fonte de luz, sem WebGL. Medir com o Gerenciador de Tarefas.
+## Desempenho
+| Medição | Resultado | Onde |
+|---|---|---|
+| Síntese Kokoro int8 (RTF mediano) | 0,27 | CPU Linux 4 vCPU, sem GPU |
+| Interface (Chromium headless, sem GPU) | 37–44 fps com núcleo + painéis de vidro | Playwright |
+| Mapa neural (≈100 nós, 270 sinapses) | layout instantâneo; animação fluida | Playwright |
+| Standby (esperado) | < 5 % de um núcleo: captura + Vosk com gramática; UI oculta pausa animações | **medir no Windows** |
 
 ## Limitações conhecidas
 1. **Spotify só toca automaticamente com Premium** (exigência da API). Sem Premium: abre a busca no app.
@@ -61,3 +70,9 @@ Por isso cada item abaixo diz **como** foi verificado.
 5. Feeds do Google Notícias apontam para links de redirecionamento e quase nunca trazem imagem.
 6. Modelos locais pequenos (≤4B) erram mais em tool calling; preferir Qwen3 8B.
 7. Transparência real da janela não foi usada (fundo escuro opaco) por compatibilidade com WebView2.
+8. **Estudo autônomo exige o PC ligado e acordado**, internet e Ollama; com o PC suspenso nada acontece
+   (opção `keep_awake` ajuda apenas se o PC ainda estiver ligado no início da noite).
+9. **Habilidades aprendidas vêm da web**: são validadas (sem comandos, só ferramentas de risco baixo/médio) e,
+   até serem aprovadas, qualquer ação sugerida por elas pede confirmação — mas o conteúdo pode estar incorreto.
+10. **Kokoro depende de espeak-ng (GPL-3.0)** para fonemas; pronúncia de nomes estrangeiros pode sair aportuguesada.
+

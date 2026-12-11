@@ -35,17 +35,21 @@ para uso pessoal/não comercial.
 | Vosk 0.3.45 + `vosk-model-small-pt-0.3` | Wake word por gramática; STT fallback | Apache-2.0 ✅ | OSS | 31 MB, ~poucos % CPU | Só palavras do vocabulário | Wake word local sem treino | openWakeWord |
 | openWakeWord 0.6 (opcional) | Wake word por modelo treinado | Apache-2.0 ✅ (código); modelos pré-treinados CC BY-NC-SA ⚠️ | OSS/PESSOAL | Precisão alta | Exige treinar o nome | Para o nome definitivo | Porcupine |
 | faster-whisper 1.2 + CTranslate2 | STT dos comandos | MIT ✅ | OSS | Excelente pt-BR, VAD embutido | Download ~460 MB (`small`) | Qualidade | Vosk, whisper.cpp |
-| Windows SAPI (pywin32/comtypes) | TTS padrão | incluso / PSF ✅ / MIT ✅ | OSS | Sempre presente | Robótico | Funciona no 1º dia | — |
+| **kokoro-onnx 0.6 + Kokoro-82M int8** | **TTS padrão** (voz `pf_dora`) | MIT ✅ (lib) / Apache-2.0 ✅ (modelo e vozes) | OSS | Natural, local, RTF ≈0,27 em CPU, 88 MB | Fonemização via espeak-ng | Melhor qualidade local sem GPU | Piper, Qwen3-TTS (GPU) |
+| phonemizer + espeakng-loader | Fonemização pt-BR para o Kokoro | **GPL-3.0** ⚠️ | OSS | Pronúncia por regras | Copyleft (ok para uso pessoal) | Exigido pelo Kokoro | misaki (sem pt-BR) |
+| onnxruntime | Inferência do Kokoro (CPU) | MIT ✅ | OSS | Rápido, sem GPU | ~15 MB | — | — |
+| Windows WinRT (OneCore) / SAPI | TTS de reserva | incluso / PSF ✅ / MIT ✅ | OSS | Sempre presente | Menos natural | Reserva automática | — |
 | Piper 1.9 (opcional) | TTS local neural | **GPL-3.0+** ✅ | OSS | Rápido, natural | GPL (ok para uso pessoal) | Qualidade local | Kokoro |
-| kokoro-onnx 0.6 (opcional) | TTS local neural | MIT ⚠️ / modelo Apache-2.0 ⚠️ | OSS | Mais natural | ~300 MB | Melhor qualidade local | Piper |
-| ElevenLabs (opcional, desligado) | TTS em nuvem | proprietária | **API paga** | Qualidade excelente | Créditos | Avaliar amanhã | — |
+| ElevenLabs (opcional, desligado) | TTS em nuvem | proprietária | **API paga** | Qualidade excelente | Créditos (plano grátis: 10 mil caracteres/mês) | Só com autorização explícita | — |
 | DSP próprio (numpy) | Efeito "levemente robótico" | do projeto | OSS | Independe do provedor | — | Identidade vocal | — |
 
 ## Inteligência e dados
 
 | Nome | Função | Licença | Custo | Vantagens | Desvantagens | Por que | Alternativa |
 |---|---|---|---|---|---|---|---|
-| Ollama + Qwen3 (4B/8B) | LLM local com tool calling | MIT / Apache-2.0 | OSS | Privado, sem custo | Exige RAM/CPU | Padrão local | LM Studio |
+| Ollama + Qwen3 (4B/8B) | LLM local com tool calling e saída estruturada (`format` = JSON Schema) | MIT / Apache-2.0 | OSS | Privado, sem custo; JSON garantido no estudo | Exige RAM/CPU | Padrão local; Qwen3 8B é a escolha mais citada para pt-BR + ferramentas | Gemma (maior), LM Studio |
+| Obsidian (app do usuário, opcional) | Visualizar/editar o cérebro (cofre Markdown) | proprietária, grátis inclusive comercial (desde 02/2025) | OSS-compatível | Grafo nativo, Markdown puro | App externo | Cérebro legível por humanos | qualquer editor Markdown |
+| Índice próprio (SQLite FTS5) | Busca e grafo das notas | domínio público | OSS | Sem plugins nem servidor | Sem vetores | Simples, local | Local REST API plugin (MIT) |
 | Provedor OpenAI-compatível | Groq, OpenRouter, Gemini, LM Studio | — | GRÁTIS-LIM / API | Troca por config | Limites mudam | Reserva | — |
 | Roteador offline (do projeto) | Comandos essenciais sem LLM | do projeto | OSS | Sempre funciona | Limitado | Resiliência | — |
 | feedparser 6 | RSS/Atom | BSD-2 ✅ | OSS | Robusto com datas | — | Notícias grátis | parser próprio |
@@ -69,4 +73,7 @@ para uso pessoal/não comercial.
 ## Requisitos de máquina estimados (Windows)
 
 - Mínimo (modo SAPI + Vosk + LLM em nuvem/offline): 4 GB RAM, CPU dual-core.
-- Recomendado (faster-whisper small + Ollama Qwen3 4B/8B + Piper/Kokoro): 16 GB RAM, CPU 6+ núcleos; GPU opcional.
+- Recomendado (faster-whisper small + Ollama Qwen3 8B + Kokoro): 16 GB RAM, CPU 6+ núcleos; GPU opcional
+  (acelera o Ollama). Kokoro sozinho: ~300 MB de RAM, RTF ≈0,27 (medido em CPU de servidor, 4 vCPU).
+- Interface: WebView2 com aceleração de GPU (padrão). Sem GPU (ex.: área de trabalho remota), ative
+  "Efeitos leves" no painel Sistema — o desfoque de vidro (`backdrop-filter`) é composto na GPU.
