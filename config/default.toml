@@ -1,0 +1,177 @@
+# Configuração padrão do SEXTA-FEIRA (versionada).
+# Para personalizar, crie config/user.toml com apenas as chaves que deseja sobrescrever.
+# Segredos (chaves de API) NUNCA ficam aqui: use o arquivo .env (veja .env.example).
+
+[assistant]
+name = "SEXTA-FEIRA"            # nome exibido e falado; proposta definitiva: "ASTÉRIA" (docs/04)
+codename = "sexta"
+user_title = "senhor"           # como o assistente trata o usuário
+language = "pt-BR"
+timezone = ""                   # vazio = fuso do sistema
+
+[activation]
+wake_engine = "vosk"            # vosk | openwakeword | none
+full_phrase = "sexta feira hora de trabalhar"
+short_phrase = "sexta feira"
+arming_scope = "launch"         # launch = frase completa na 1ª vez após iniciar | day | never
+min_confidence = 0.6
+cooldown_seconds = 2.0
+hotkey = "ctrl+alt+space"
+follow_up_seconds = 8.0         # após responder, continua escutando por N s sem wake word
+vosk_model = "data/models/vosk-model-small-pt-0.3"
+openwakeword_model = ""         # caminho para .onnx treinado com o nome definitivo
+
+[audio]
+input_device = ""               # vazio = padrão do sistema
+output_device = ""
+sample_rate = 16000
+silence_seconds = 0.8           # fim de fala
+max_command_seconds = 15.0
+energy_threshold = 0.012        # VAD por energia (fallback)
+
+[stt]
+engine = "faster_whisper"       # faster_whisper | vosk
+model = "small"                 # tiny | base | small | medium
+device = "cpu"
+compute_type = "int8"
+model_dir = "data/models/whisper"
+
+[tts]
+provider = "sapi"               # sapi | piper | kokoro | elevenlabs | null
+fallback = ["sapi", "null"]
+voice = ""                      # sapi: parte do nome (ex.: "Maria"); piper: caminho .onnx; kokoro: pf_dora
+rate = 1.0
+volume = 0.9
+elevenlabs_enabled = false      # proteção extra: só usa ElevenLabs se true E houver chave no .env
+
+[tts.fx]
+enabled = true
+ring_mod_hz = 32.0              # modulação em anel (sutil)
+ring_mix = 0.10
+chorus_ms = 9.0
+chorus_mix = 0.18
+reverb_mix = 0.10
+highpass_hz = 110.0
+
+[llm]
+chain = ["ollama", "openai_compat", "offline"]
+temperature = 0.4
+max_steps = 6
+timeout_seconds = 90
+
+[llm.ollama]
+base_url = "http://127.0.0.1:11434"
+model = "qwen3:8b"
+keep_alive = "15m"
+
+[llm.openai_compat]
+base_url = ""                   # ex.: https://api.groq.com/openai/v1  (chave em OPENAI_COMPAT_API_KEY)
+model = ""
+
+[memory]
+db_path = "data/sexta.db"
+recent_messages = 16
+relevant_memories = 6
+
+[news]
+window_hours = 18               # "última noite"
+max_items = 36
+per_feed = 8
+cache_minutes = 15
+concurrency = 4
+fetch_images = true
+prefetch_on_start = true
+
+[[news.feeds]]
+name = "g1"
+url = "https://g1.globo.com/rss/g1/"
+category = "nacional"
+[[news.feeds]]
+name = "Agência Brasil"
+url = "https://agenciabrasil.ebc.com.br/rss/ultimasnoticias/feed.xml"
+category = "nacional"
+[[news.feeds]]
+name = "BBC News Brasil"
+url = "https://feeds.bbci.co.uk/portuguese/rss.xml"
+category = "internacional"
+[[news.feeds]]
+name = "g1 Mundo"
+url = "https://g1.globo.com/rss/g1/mundo/"
+category = "internacional"
+[[news.feeds]]
+name = "Google Notícias — Mundo"
+url = "https://news.google.com/rss/headlines/section/topic/WORLD?hl=pt-BR&gl=BR&ceid=BR:pt-419"
+category = "internacional"
+[[news.feeds]]
+name = "g1 Tecnologia"
+url = "https://g1.globo.com/rss/g1/tecnologia/"
+category = "tecnologia"
+[[news.feeds]]
+name = "Tecnoblog"
+url = "https://tecnoblog.net/feed/"
+category = "tecnologia"
+[[news.feeds]]
+name = "The Verge"
+url = "https://www.theverge.com/rss/index.xml"
+category = "tecnologia"
+[[news.feeds]]
+name = "MIT Technology Review"
+url = "https://www.technologyreview.com/feed/"
+category = "ia"
+[[news.feeds]]
+name = "Google Notícias — IA"
+url = "https://news.google.com/rss/search?q=intelig%C3%AAncia+artificial&hl=pt-BR&gl=BR&ceid=BR:pt-419"
+category = "ia"
+[[news.feeds]]
+name = "g1 Ciência e Saúde"
+url = "https://g1.globo.com/rss/g1/ciencia-e-saude/"
+category = "ciencia"
+[[news.feeds]]
+name = "Google Notícias — Ciência"
+url = "https://news.google.com/rss/headlines/section/topic/SCIENCE?hl=pt-BR&gl=BR&ceid=BR:pt-419"
+category = "ciencia"
+[[news.feeds]]
+name = "g1 Economia"
+url = "https://g1.globo.com/rss/g1/economia/"
+category = "economia"
+[[news.feeds]]
+name = "Google Notícias — Negócios"
+url = "https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=pt-BR&gl=BR&ceid=BR:pt-419"
+category = "economia"
+[[news.feeds]]
+name = "g1 Pop & Arte"
+url = "https://g1.globo.com/rss/g1/pop-arte/"
+category = "entretenimento"
+[[news.feeds]]
+name = "Google Notícias — Entretenimento"
+url = "https://news.google.com/rss/headlines/section/topic/ENTERTAINMENT?hl=pt-BR&gl=BR&ceid=BR:pt-419"
+category = "entretenimento"
+
+[web]
+search_backend = "ddgs"         # ddgs | searxng | none
+searxng_url = ""
+max_results = 6
+fetch_timeout = 12
+
+[spotify]
+client_id = ""                  # app criado em developer.spotify.com (requer Premium p/ tocar via API)
+redirect_port = 8765
+ui_automation = false           # experimental: tenta tocar o 1º resultado sem API
+
+[security]
+# Pastas onde o assistente pode PROCURAR/LER arquivos. "~" = pasta do usuário.
+allowed_roots = ["~/Desktop", "~/Documents", "~/Downloads", "~/Pictures", "~/Music", "~/Videos", "~/Projects", "~/source"]
+max_read_bytes = 200000
+confirm_timeout_seconds = 60
+allow_admin = false
+
+[ui]
+host = "127.0.0.1"
+port = 0                        # 0 = porta livre aleatória
+start_mode = "full"             # full | compact | hidden
+always_on_top = false
+reduce_motion = false
+
+[logging]
+level = "INFO"
+dir = "data/logs"

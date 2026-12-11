@@ -1,0 +1,122 @@
+"""Funções Win32 via ctypes (sem dependências). Em outras plataformas, levantam NotSupported."""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+IS_WIN = sys.platform == "win32"
+
+
+class NotSupported(RuntimeError):
+    pass
+
+
+# Teclas virtuais de mídia
+VK = {
+    "play_pause": 0xB3, "next": 0xB0, "previous": 0xB1, "stop": 0xB2,
+    "volume_up": 0xAF, "volume_down": 0xAE, "mute": 0xAD,
+}
+
+
+def press_vk(code: int, times: int = 1) -> None:
+    if not IS_WIN:
+        raise NotSupported("Teclas de mídia só no Windows.")
+    import ctypes
+
+    user32 = ctypes.windll.user32
+    KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP = 0x1, 0x2
+    for _ in range(max(1, times)):
+        user32.keybd_event(code, 0, KEYEVENTF_EXTENDEDKEY, 0)
+        user32.keybd_event(code, 0, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, 0)
+
+
+def open_target(target: str) -> None:
+    """Abre arquivo, atalho, pasta, URL ou URI registrada (spotify:, ms-settings:)."""
+    if IS_WIN:
+        os.startfile(target)  # type: ignore[attr-defined]  # noqa: S606 — alvo validado pelo chamador
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", target])  # noqa: S603,S607
+    else:
+        subprocess.Popen(["xdg-open", target], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # noqa: S603,S607
+
+
+def close_windows_of_pid(pid: int) -> int:
+    """Envia WM_CLOSE para as janelas visíveis do processo (fechamento gracioso). Retorna quantas."""
+    if not IS_WIN:
+        raise NotSupported
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.windll.user32
+    WM_CLOSE = 0x0010
+    found: list[int] = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def _enum(hwnd, _lparam):
+        if user32.IsWindowVisible(hwnd):
+            wpid = wintypes.DWORD()
+            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(wpid))
+            if wpid.value == pid:
+                found.append(hwnd)
+        return True
+
+    user32.EnumWindows(_enum, 0)
+    for hwnd in found:
+        user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)
+    return len(found)
+
+
+def foreground_process_name() -> str:
+    if not IS_WIN:
+        raise NotSupported
+    import ctypes
+    from ctypes import wintypes
+
+    import psutil
+
+    hwnd = ctypes.windll.user32.GetForegroundWindow()
+    pid = wintypes.DWORD()
+    ctypes.windll.user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    return psutil.Process(pid.value).name()
+
+
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+
+
+def set_autostart(name: str, command: str | None) -> None:
+    """command=None remove. Usa HKCU (sem privilégios de administrador)."""
+    if not IS_WIN:
+        raise NotSupported
+    import winreg
+
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
+        if command is None:
+            try:
+                winreg.DeleteValue(k, name)
+            except FileNotFoundError:
+                pass
+        else:
+            winreg.SetValueEx(k, name, 0, winreg.REG_SZ, command)
+
+
+def get_autostart(name: str) -> str | None:
+    if not IS_WIN:
+        return None
+    import winreg
+
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
+            return winreg.QueryValueEx(k, name)[0]
+    except FileNotFoundError:
+        return None
+
+
+def start_menu_dirs() -> list[Path]:
+    dirs = []
+    for env in ("APPDATA", "PROGRAMDATA"):
+        base = os.environ.get(env)
+        if base:
+            dirs.append(Path(base) / "Microsoft" / "Windows" / "Start Menu" / "Programs")
+    return [d for d in dirs if d.exists()]
