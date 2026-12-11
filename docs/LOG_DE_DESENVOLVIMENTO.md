@@ -39,4 +39,6 @@
   pastas, Spotify), chamado ao fim do instalador. Chips de IA/voz abrem o painel Sistema; botão "conectar Spotify".
 - `screenshot` usa os atalhos nativos do Windows (o assistente não grava arquivos); limite de 60 MB para PDF/DOCX.
 - Histórico de conversas na gaveta Memória: listar, abrir (somente leitura) e apagar conversa a conversa.
+- Ícone próprio desenhado em código (bandeja e atalho); `scripts/create_shortcut.py` cria atalho no Menu Iniciar
+  (não sobrescreve atalho existente).
 - 56 testes automatizados passando.

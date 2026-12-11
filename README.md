@@ -28,6 +28,7 @@ Primeira ativação: diga **"Sexta-feira, hora de trabalhar"** (depois, só "Sex
 | `python -m sexta --compact` | Janela compacta sempre visível |
 | `python -m sexta --browser` | Interface no navegador (desenvolvimento) |
 | `python -m sexta --no-window --no-voice` | Só o núcleo (testes) |
+| `python scripts/create_shortcut.py [--desktop]` | Cria atalho com ícone no Menu Iniciar (e na Área de Trabalho) |
 | `python scripts/doctor.py` | Diagnóstico: dependências, microfone, modelos, voz, Ollama (só lê, não altera nada) |
 | `python -m pytest` | Testes automatizados (55) |
 | `python scripts/check_feeds.py` | Verifica os feeds de notícias |

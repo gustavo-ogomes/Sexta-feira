@@ -95,14 +95,11 @@ class DesktopShell:
     def start_tray(self) -> None:
         try:
             import pystray
-            from PIL import Image, ImageDraw
+            from .icon import make_icon
+            img = make_icon(64)
         except ImportError:
             log.info("pystray/Pillow ausentes: sem ícone na bandeja.")
             return
-        img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
-        d = ImageDraw.Draw(img)
-        d.ellipse((6, 6, 58, 58), outline=(65, 227, 255, 255), width=4)
-        d.ellipse((22, 22, 42, 42), fill=(230, 250, 255, 255))
         o = self.app.orch
 
         def mic_label(item):
