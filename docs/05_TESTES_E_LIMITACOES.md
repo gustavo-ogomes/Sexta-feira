@@ -35,6 +35,7 @@ Por isso cada item abaixo diz **como** foi verificado.
 | TTS: fallback de provedor em tempo de execução; fala frase a frase com interrupção | ✅ | pytest com provedores falsos |
 | TTS: WinRT (OneCore) / SAPI / Piper / Kokoro / ElevenLabs | 🟡 | só Windows/modelos; **ElevenLabs desativado por padrão e nunca chamado** |
 | Fala pela interface (WAV + envelope quando não há saída local) | ✅ caminho de código / 🟡 áudio | |
+| Fala antecipada da 1ª frase durante o streaming do LLM | ✅ lógica / 🟡 com Ollama real | pytest com provedor roteirizado |
 | Barge-in opcional (escuta o nome durante a fala) | ✅ lógica / 🟡 com áudio real | pytest com voz falsa; eco do alto-falante não tratado |
 | Lembretes/temporizadores persistentes (disparo, cancelamento, roteador offline) | ✅ | pytest |
 | Resumo do dia (`daily_briefing`) | ✅ lógica | pytest com notícias/lembretes simulados |

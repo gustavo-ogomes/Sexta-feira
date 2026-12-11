@@ -145,3 +145,36 @@ async def test_barge_in_keeps_wake_listening(settings):
         assert o.voice.mode == "idle"
     finally:
         await app.shutdown()
+
+
+async def test_early_speech_speaks_first_sentence_once(settings):
+    import numpy as np
+    from sexta.brain.providers.base import LLMResponse
+    from sexta.brain.providers.scripted import ScriptedProvider
+    from sexta.tts.providers import TTSProvider
+
+    settings.llm.chain = ["offline"]
+    app = SextaApp(settings, Options(voice=False, prefetch=False, telemetry=False))
+    await app.start()
+
+    class Tone(TTSProvider):
+        name = "tone"
+
+        def synthesize(self, text):
+            return (np.sin(np.arange(441) / 3) * 0.3).astype(np.float32), 22050
+
+    sp = app.speaker
+    sp.chain = [Tone()]
+    sp.provider = sp.chain[0]
+    sp.sink = "ui"
+    spoken = []
+    app.bus.subscribe("speech.start", lambda t, d: spoken.append(d["text"]))
+    reply = "Claro, senhor, já verifiquei tudo. Seu disco tem bastante espaço livre."
+    app.agent.providers = [ScriptedProvider([LLMResponse(reply)])]
+    try:
+        await app.orch.handle_text("qual o espaço no disco")
+        await asyncio.wait_for(app.orch._task, 5)
+        assert spoken[0] == "Claro, senhor, já verifiquei tudo."
+        assert " ".join(spoken) == reply                      # nada repetido, nada perdido
+    finally:
+        await app.shutdown()

@@ -43,4 +43,6 @@
   (não sobrescreve atalho existente).
 - Correção: "feche o aplicativo que está aberto" mirava a própria janela do assistente; agora usa a janela de app
   mais à frente que não é o assistente (processo próprio excluído por PID).
-- 57 testes automatizados passando.
+- Fala antecipada: a 1ª frase é falada assim que chega pelo streaming do modelo; o restante depois, sem repetir
+  (`[llm] early_speech = true`). Listas e código esperam a resposta inteira.
+- 58 testes automatizados passando.

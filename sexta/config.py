@@ -93,6 +93,7 @@ class LLMCfg(_M):
     temperature: float = 0.4
     max_steps: int = 6
     timeout_seconds: float = 90
+    early_speech: bool = True      # fala a 1ª frase enquanto o resto da resposta ainda é gerado
     ollama: OllamaCfg = Field(default_factory=OllamaCfg)
     openai_compat: OpenAICompatCfg = Field(default_factory=OpenAICompatCfg)
 

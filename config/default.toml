@@ -61,6 +61,7 @@ chain = ["ollama", "openai_compat", "offline"]
 temperature = 0.4
 max_steps = 6
 timeout_seconds = 90
+early_speech = true             # fala a 1ª frase enquanto o restante da resposta ainda é gerado
 
 [llm.ollama]
 base_url = "http://127.0.0.1:11434"

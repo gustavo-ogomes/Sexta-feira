@@ -15,7 +15,7 @@ fallback de provedores (Ollama → OpenAI-compat → offline) · memória SQLite
 (sistema, apps, arquivos incl. leitura de PDF/DOCX/ODT, web, notícias, Spotify, memória, UI, lembretes/temporizadores,
 previsão do tempo Open-Meteo, controle de janelas, resumo do dia, captura de tela) · voz (Vosk/openWakeWord/faster-whisper/VAD) · TTS (WinRT padrão → SAPI → nulo; Piper/Kokoro;
 ElevenLabs desligado; efeitos; fala frase a frase com fallback em tempo de execução) · casca desktop (pywebview, bandeja,
-atalho) · 57 testes.
+atalho) · 58 testes.
 
 ## Em desenvolvimento / pendente
 Validação no Windows (tudo marcado 🟡 em `docs/05`) · barge-in (opcional, validar) · empacotamento (PyInstaller).
@@ -30,14 +30,14 @@ digitadas; lembretes/temporizadores persistentes (`set_reminder`, `list_reminder
 clima/lembretes na UI; barge-in opcional (`[activation] barge_in`); painel "Sistema" (⚙) com diagnóstico ao vivo e ajustes
 (falar/silenciar, barge-in; "salvar como padrão" grava só essas chaves em `data/ui_overrides.json`); roteador offline
 preserva acentos; `window_control`, `screenshot`, `daily_briefing`; histórico de conversas na gaveta Memória;
-`scripts/doctor.py` e `scripts/create_shortcut.py`; ícone próprio; correção do alvo de "feche o aplicativo atual"; 57 testes.
+`scripts/doctor.py` e `scripts/create_shortcut.py`; ícone próprio; correção do alvo de "feche o aplicativo atual"; fala antecipada da 1ª frase
+(`[llm] early_speech`); 58 testes.
 
 ## Próximas tarefas
 1. **Próxima tarefa exata:** no Windows, rodar `scripts\install_windows.bat` → `python scripts\doctor.py` → corrigir
    cada falha apontada → `python -m sexta` e percorrer o checklist de `HANDOFF_CODEX.md` §10.
 2. Decisões do usuário: voz definitiva (ElevenLabs/Kokoro) e nome definitivo.
-3. Validar barge-in com fone; falar enquanto o LLM ainda gera (hoje fala após a resposta completa, frase a frase);
-   PyInstaller.
+3. Validar barge-in com fone e a fala antecipada com Ollama real; PyInstaller.
 
 ## Último commit
 Ver `git log -1` (atualizado a cada checkpoint).

@@ -191,6 +191,8 @@ class Orchestrator:
         async def on_state(st: str, detail: str) -> None:
             await self.set_state(st, detail)
 
+        early = (_EarlySpeech(self, turn) if self.settings.llm.early_speech and self.speaker.enabled
+                 and not self.speaker.muted else None)
         try:
             reply = await self.agent.respond(turn, conv, on_state)
         except asyncio.CancelledError:
@@ -203,11 +205,22 @@ class Orchestrator:
             log.exception("Erro no turno")
             await self.error(f"Algo deu errado: {e}")
             return
+        finally:
+            if early:
+                early.close()
         self.memory.add_message(conv, "assistant", reply)
         await self.bus.publish("assistant.message", {"id": turn.id, "text": reply,
                                                      "provider": self.agent.active.name if self.agent.active else ""})
-        await self.say(speakable(reply) if turn.source == "voice" else speakable(reply, 260), kind="reply",
-                       show=False)
+        limit = 420 if turn.source == "voice" else 260
+        rest = reply
+        if early and early.spoken:
+            if not await early.wait():
+                return                         # fala inicial interrompida: não continua
+            if reply.startswith(early.spoken):
+                rest = reply[len(early.spoken):]
+                limit = max(0, limit - len(early.spoken))
+        if rest.strip() and limit:
+            await self.say(speakable(rest, limit), kind="reply", show=False)
         await self.after_reply(turn.source)
 
     async def after_reply(self, source: str) -> None:
@@ -281,3 +294,37 @@ class Orchestrator:
             await self.set_state(S.AWAITING, "Interrompido")
             self._resume_wake()
             self._schedule_idle(20)
+
+
+class _EarlySpeech:
+    """Fala a primeira frase da resposta assim que ela chega pelo streaming do modelo (menor latência percebida).
+    O restante é falado depois, sem repetir o que já foi dito."""
+
+    _END = re.compile(r"[.!?…](?=\s)")
+
+    def __init__(self, orch: "Orchestrator", turn: Turn) -> None:
+        self.orch = orch
+        self.turn = turn
+        self.buf = ""
+        self.spoken = ""
+        self.task: asyncio.Task | None = None
+        self._unsub = orch.bus.subscribe("assistant.delta", self._on_delta)
+
+    def _on_delta(self, topic: str, data: dict) -> None:
+        if self.spoken or data.get("id") != self.turn.id:
+            return
+        self.buf += data.get("text", "")
+        if "```" in self.buf or self.buf.lstrip().startswith(("-", "*", "#", "|", "1.")):
+            return                              # listas/código: espera a resposta inteira
+        m = self._END.search(self.buf, 20)
+        if m and m.end() <= 200:
+            self.spoken = self.buf[: m.end()]
+            text = speakable(self.spoken)
+            if text:
+                self.task = asyncio.get_running_loop().create_task(self.orch.say(text, kind="reply", show=False))
+
+    async def wait(self) -> bool:
+        return await self.task if self.task else True
+
+    def close(self) -> None:
+        self._unsub()
