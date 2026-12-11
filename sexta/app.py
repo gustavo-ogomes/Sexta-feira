@@ -14,7 +14,7 @@ from .brain.providers.base import LLMProvider
 from .brain.providers.offline import OfflineProvider
 from .brain.providers.ollama import OllamaProvider
 from .brain.providers.openai_compat import OpenAICompatProvider
-from .config import Settings
+from .config import Settings, overrides_path, save_overrides
 from .core.events import EventBus
 from .core.logging_setup import setup_logging
 from .core.orchestrator import Orchestrator
@@ -256,6 +256,10 @@ class SextaApp:
         elif topic == "ui.standby":
             await o.go_standby()
         elif topic == "ui.status":
+            if data.get("persist"):
+                save_overrides(self.settings.overrides_file or overrides_path(self.settings.root),
+                               {"activation": {"barge_in": self.settings.activation.barge_in},
+                                "tts": {"speak": not self.speaker.muted}})
             await self.server.send(ws, "status", await self.status())
         elif topic == "ui.setting":
             # Somente ajustes de sessão, sem gravar arquivos; lista fechada de chaves.

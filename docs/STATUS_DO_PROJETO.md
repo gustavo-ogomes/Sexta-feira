@@ -15,7 +15,7 @@ fallback de provedores (Ollama → OpenAI-compat → offline) · memória SQLite
 (sistema, apps, arquivos incl. leitura de PDF/DOCX/ODT, web, notícias, Spotify, memória, UI, lembretes/temporizadores,
 previsão do tempo Open-Meteo, controle de janelas) · voz (Vosk/openWakeWord/faster-whisper/VAD) · TTS (WinRT padrão → SAPI → nulo; Piper/Kokoro;
 ElevenLabs desligado; efeitos; fala frase a frase com fallback em tempo de execução) · casca desktop (pywebview, bandeja,
-atalho) · 53 testes.
+atalho) · 54 testes.
 
 ## Em desenvolvimento / pendente
 Validação no Windows (tudo marcado 🟡 em `docs/05`) · barge-in (opcional, validar) · empacotamento (PyInstaller).
@@ -27,13 +27,13 @@ Ver `docs/05_TESTES_E_LIMITACOES.md` → "Limitações conhecidas".
 Voz WinRT (vozes OneCore) como padrão; fallback de TTS em tempo de execução; wake word volta a escutar após respostas
 digitadas; lembretes/temporizadores persistentes (`set_reminder`, `list_reminders`, `cancel_reminder`) com aviso falado;
 `weather` (Open-Meteo, sem chave); leitura de PDF (pypdf opcional)/DOCX/ODT; fala sintetizada frase a frase; cartões de
-clima/lembretes na UI; barge-in opcional (`[activation] barge_in`); painel "Sistema" (⚙) com diagnóstico ao vivo e ajustes de
-sessão (falar/silenciar, barge-in); roteador offline preserva acentos; 53 testes.
+clima/lembretes na UI; barge-in opcional (`[activation] barge_in`); painel "Sistema" (⚙) com diagnóstico ao vivo e ajustes
+(falar/silenciar, barge-in; "salvar como padrão" grava só essas chaves em `data/ui_overrides.json`); roteador offline preserva acentos; 54 testes.
 
 ## Próximas tarefas
 1. Validar no Windows (checklist em `HANDOFF_CODEX.md` §10).
 2. Voz definitiva (ElevenLabs/Kokoro) e nome definitivo.
-3. Validar barge-in com fone; PyInstaller; persistir ajustes do painel em `config/user.toml` (hoje só valem na sessão).
+3. Validar barge-in com fone; PyInstaller.
 
 ## Último commit
 Ver `git log -1` (atualizado a cada checkpoint).

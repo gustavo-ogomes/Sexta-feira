@@ -82,3 +82,18 @@ def test_window_routes_and_matching(monkeypatch):
     assert apps._find_window("firefox")["hwnd"] == 2
     assert apps._find_window("relatorio")["hwnd"] == 1
     assert apps._find_window("photoshop") is None
+
+
+def test_ui_overrides_whitelist(tmp_path):
+    import json
+    from sexta.config import load_settings, save_overrides
+    from tests.conftest import ROOT
+    uf = tmp_path / "user.toml"
+    save_overrides(tmp_path / "ui_overrides.json", {"activation": {"barge_in": True, "hotkey": "x"},
+                                                     "security": {"allow_admin": True}, "tts": {"speak": False}})
+    raw = json.loads((tmp_path / "ui_overrides.json").read_text())
+    assert raw == {"activation": {"barge_in": True}, "tts": {"speak": False}}
+    raw["security"] = {"allow_admin": True}                     # adulterado à mão: ignorado ao carregar
+    (tmp_path / "ui_overrides.json").write_text(json.dumps(raw))
+    s = load_settings(ROOT, user_file=uf)
+    assert s.activation.barge_in is True and s.tts.speak is False and s.security.allow_admin is False

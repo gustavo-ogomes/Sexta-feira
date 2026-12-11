@@ -44,6 +44,7 @@ fallback = ["sapi", "null"]     # usados se o principal não estiver disponível
 voice = ""                      # sapi: parte do nome (ex.: "Maria"); piper: caminho .onnx; kokoro: pf_dora
 rate = 1.0
 volume = 0.9
+speak = true                    # false: responde só com texto (também no painel Sistema)
 elevenlabs_enabled = false      # proteção extra: só usa ElevenLabs se true E houver chave no .env
 
 [tts.fx]

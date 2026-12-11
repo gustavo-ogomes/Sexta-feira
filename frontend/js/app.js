@@ -211,6 +211,7 @@ $("#btn-status").onclick = openStatus;
 $("#sys-refresh").onclick = openStatus;
 $("#sys-close").onclick = () => { $("#sysdrawer").hidden = true; };
 $("#set-speech").onchange = (e) => link.send("ui.setting", { key: "speech", value: e.target.checked });
+$("#sys-save").onclick = () => link.send("ui.setting", { key: "speech", value: $("#set-speech").checked, persist: true });
 $("#set-barge").onchange = (e) => link.send("ui.setting", { key: "barge_in", value: e.target.checked });
 link.on("status", (d) => {
   $("#set-speech").checked = d.settings.speech; $("#set-barge").checked = d.settings.barge_in;

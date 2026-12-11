@@ -31,4 +31,6 @@
   lembretes e pastas permitidas; ajustes só da sessão (sem gravar arquivos). Verificado no Chromium sem erros.
 - `window_control` (Win32 via ctypes): focar/minimizar/maximizar/restaurar janela de um app, Win+D, listar janelas
   (títulos tratados como conteúdo não confiável).
-- 53 testes automatizados passando.
+- Ajustes do painel podem ser salvos em `data/ui_overrides.json` (lista fechada de chaves; qualquer outra chave
+  adicionada à mão é ignorada ao carregar — o painel não consegue, por exemplo, ligar `allow_admin`).
+- 54 testes automatizados passando.

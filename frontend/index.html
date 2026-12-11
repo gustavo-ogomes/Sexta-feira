@@ -144,11 +144,12 @@
     <h2>Sistema</h2>
     <button class="link" id="sys-close">fechar</button>
   </div>
-  <p class="muted">Diagnóstico ao vivo. Os ajustes abaixo valem só para esta sessão; para torná-los permanentes, edite
-    <code>config/user.toml</code>.</p>
+  <p class="muted">Diagnóstico ao vivo. Os ajustes abaixo valem para esta sessão; “salvar como padrão” os mantém nas próximas
+    (gravados em <code>data/ui_overrides.json</code>, sem alterar <code>config/user.toml</code>).</p>
   <h3>Ajustes da sessão</h3>
   <label class="toggle"><input type="checkbox" id="set-speech"> Responder falando</label>
   <label class="toggle"><input type="checkbox" id="set-barge"> Interromper a fala ao ouvir o nome (melhor com fone)</label>
+  <button class="btn" id="sys-save" title="Grava só estes dois ajustes em data/ui_overrides.json">salvar como padrão</button>
   <div id="sys-body"></div>
   <div class="drawer-actions"><button class="btn" id="sys-refresh">atualizar</button></div>
 </aside>

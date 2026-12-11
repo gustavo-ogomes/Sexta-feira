@@ -71,7 +71,7 @@ class Speaker:
         self._stop = asyncio.Event()
         self._lock = asyncio.Lock()
         self.speaking = False
-        self.muted = False              # ajuste de sessão: mostra o texto em vez de falar
+        self.muted = not settings.tts.speak   # True: mostra o texto em vez de falar
 
     @property
     def enabled(self) -> bool:

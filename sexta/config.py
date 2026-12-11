@@ -1,6 +1,7 @@
 """Configuração: config/default.toml + config/user.toml (opcional) + .env (segredos)."""
 from __future__ import annotations
 
+import json
 import os
 import tomllib
 from pathlib import Path
@@ -71,6 +72,7 @@ class TTSCfg(_M):
     voice: str = ""
     rate: float = 1.0
     volume: float = 0.9
+    speak: bool = True             # False: responde só com texto (ajustável no painel Sistema)
     elevenlabs_enabled: bool = False
     fx: FXCfg = Field(default_factory=FXCfg)
 
@@ -166,6 +168,7 @@ class Settings(_M):
     logging: LoggingCfg = Field(default_factory=LoggingCfg)
 
     root: Path = Field(default=PROJECT_ROOT, exclude=True)
+    overrides_file: Path | None = Field(default=None, exclude=True)
 
     def path(self, p: str) -> Path:
         """Resolve um caminho relativo à raiz do projeto (ou absoluto/~)."""
@@ -198,6 +201,30 @@ def secret(name: str) -> str:
     return os.environ.get(name, "").strip()
 
 
+UI_OVERRIDE_KEYS = {("activation", "barge_in"), ("tts", "speak")}
+
+
+def overrides_path(root: Path, user_file: Path | None = None) -> Path:
+    return (user_file.parent if user_file else root / "data") / "ui_overrides.json"
+
+
+def save_overrides(p: Path, values: dict[str, dict[str, Any]]) -> Path:
+    """Grava apenas chaves da lista fechada, no arquivo do próprio aplicativo (não altera config/user.toml)."""
+    cur: dict[str, dict[str, Any]] = {}
+    if p.exists():
+        try:
+            cur = json.loads(p.read_text(encoding="utf-8"))
+        except ValueError:
+            cur = {}
+    for sec, vals in values.items():
+        for k, v in vals.items():
+            if (sec, k) in UI_OVERRIDE_KEYS:
+                cur.setdefault(sec, {})[k] = v
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(cur, indent=2), encoding="utf-8")
+    return p
+
+
 def load_settings(root: Path | None = None, user_file: Path | None = None) -> Settings:
     root = root or PROJECT_ROOT
     try:
@@ -213,6 +240,15 @@ def load_settings(root: Path | None = None, user_file: Path | None = None) -> Se
     uf = user_file or (root / "config" / "user.toml")
     if uf.exists():
         data = _deep_merge(data, tomllib.loads(uf.read_text(encoding="utf-8")))
+    ov = overrides_path(root, user_file)
+    if ov.exists():   # ajustes salvos pelo painel "Sistema" (lista fechada de chaves; ver UI_OVERRIDE_KEYS)
+        try:
+            raw = json.loads(ov.read_text(encoding="utf-8"))
+            data = _deep_merge(data, {sec: {k: v for k, v in vals.items() if (sec, k) in UI_OVERRIDE_KEYS}
+                                      for sec, vals in raw.items() if isinstance(vals, dict)})
+        except (ValueError, AttributeError):
+            pass
     s = Settings.model_validate(data)
     s.root = root
+    s.overrides_file = ov
     return s
