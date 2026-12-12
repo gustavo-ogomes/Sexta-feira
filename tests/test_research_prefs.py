@@ -114,3 +114,19 @@ def test_installer_picks_newest_source(tmp_path):
     assert installer.choose_source(target, target, None, True, {"tag_name": "v0.1.2"})[0] == "current"
     assert installer.choose_source(target, target, pkg, True, None)[0] == "local"
     assert installer.choose_source(target, target, None, True, {"tag_name": "bad"})[0] == "current"
+
+
+@pytest.mark.parametrize("text,tool,key,val", [
+    ("quanto é 15% de 2300?", "calculate", "expression", "15% de 2300"),
+    ("calcule (3+4)^2", "calculate", "expression", "(3+4)^2"),
+    ("quanto vale 100 dólares em reais", "currency_convert", "from_currency", "USD"),
+    ("qual o próximo feriado", "holidays", "upcoming_only", True),
+    ("cep 01310-100", "cep_lookup", "cep", "01310100"),
+    ("notícias sobre a Petrobras", "news_search", "query", "Petrobras"),
+    ("pesquise a fundo melhores notebooks", "deep_research", "question", "melhores notebooks"),
+])
+def test_offline_routes_new_tools(text, tool, key, val):
+    from sexta.brain.providers.offline import route
+
+    call = route(text)
+    assert call.name == tool and call.arguments[key] == val

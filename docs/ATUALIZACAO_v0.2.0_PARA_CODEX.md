@@ -2,7 +2,7 @@
 
 Base: v0.1.2 (commit 43d4e21, feito pelo Codex: Ollama removido, Gemini validado, assinatura do Gemini nas
 ferramentas, atualizador por GitHub Releases). Esta versão foi feita em cima dela, sem reescrever histórico.
-Testes: **142 passando** (`python -m pytest -q`). Referência de arquitetura estudada: **OpenJarvis**
+Testes: **149 passando** (`python -m pytest -q`). Referência de arquitetura estudada: **OpenJarvis**
 (Stanford/Hazy Research — primitivas Intelligence, Engine, Agents, Tools & Memory, Learning; "medir para melhorar").
 
 ## 1. Bug corrigido: estilo do núcleo e cores não ficavam salvos
@@ -71,3 +71,16 @@ download real da release pelo instalador.
 4. `Clipboard`: concorrência com outros programas (OpenClipboard pode falhar; hoje retorna erro amigável).
 5. Avaliar roteamento de ferramentas por pedido (o OpenJarvis seleciona componentes por tarefa) para reduzir
    tokens com 57 ferramentas — útil para o limite gratuito do Groq.
+
+## 8. Modo sem IA (offline) também usa as novas funções
+`sexta/brain/providers/offline.py` ganhou regras: cálculo ("quanto é 15% de 2300", "calcule (3+4)^2", "3 x 4"),
+câmbio ("quanto vale 100 dólares em reais", "quanto é o dólar hoje"), feriados, CEP, "notícias sobre X" /
+"novidades do X" → `news_search`, "pesquise a fundo X" → `deep_research`, e resumos falados desses resultados.
+
+## 9. Publicação da release
+A criação de releases pela sessão de desenvolvimento foi bloqueada (permissão). O código v0.2.0 está no `main`.
+Enquanto a release v0.2.0 não for criada, o `ATUALIZAR.bat` de uma instalação antiga encontra a v0.1.2 no
+GitHub; por isso, para atualizar agora: baixar o ZIP do repositório (ou o pacote enviado na conversa), extrair e
+rodar `ATUALIZAR.bat` dessa pasta — o `choose_source` instala a v0.2.0 (mais nova). Para publicar a release:
+`python scripts/build_package.py <fora-do-repo>\SEXTA-FEIRA.zip` e criar a release `v0.2.0` com esse asset e o
+texto de `docs/RELEASE_NOTES.md`.

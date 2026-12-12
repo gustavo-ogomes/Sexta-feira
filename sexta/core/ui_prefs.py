@@ -14,9 +14,8 @@ ALLOWED: dict[str, tuple] = {
     "orb": ("fios", "geodesica"),
     "sfx": (True, False),
     "lowfx": (True, False),
-    "news_view": ("lista", "cartoes"),
 }
-DEFAULTS: dict[str, Any] = {"theme": "azul", "orb": "fios", "sfx": True, "lowfx": False, "news_view": "cartoes"}
+DEFAULTS: dict[str, Any] = {"theme": "azul", "orb": "fios", "sfx": True, "lowfx": False}
 
 
 def clean(data: Any) -> dict[str, Any]:

@@ -43,6 +43,14 @@ _POLITE = r"^(?:(?:por favor|pfv|ei|ok|sexta feira|sexta|entao|agora|voce pode|p
 def route(text: str) -> ToolCall | None:
     t = re.sub(_POLITE, "", _n(text))
     t = re.sub(r"\s+(por favor|pra mim|para mim)$", "", t)
+    if m := re.match(r"(?:quanto (?:e|da|sao)|calcule|calcula|calcular)\s+\d", t):
+        raw = re.sub(r"^.*?\b(?:quanto (?:é|e|dá|da|são|sao)|calcul(?:e|a|ar))\s*", "", text.strip(), flags=re.I)
+        raw = re.sub(r"(?<=\d)\s*x\s*(?=\d)", "*", raw.rstrip("?!. "))
+        if re.fullmatch(r"[\d\s.,+\-*/^()%a-zA-Zçã]*", raw) and not re.search(r"[a-zA-Z]{4,}", raw.replace("de", "")):
+            return ToolCall("calculate", {"expression": raw})
+    if m := re.match(r"(?:noticias|novidades|o que (?:ha|tem) de novo) (?:sobre|do|da|de|dos|das|a|o) (.+)", t):
+        q = re.sub(r"^(?:a|o|os|as) ", "", m.group(1))
+        return ToolCall("news_search", {"query": _orig(text, q)})
 
     if m := re.match(r"(?:me )?(?:lembre|lembra|avise|avisa)(?:[- ]me)? (?:em|daqui a) (\d+) (minutos?|min|horas?)\s*(?:de |que |para )?(.*)", t):
         mins = int(m.group(1)) * (60 if m.group(2).startswith("hora") else 1)
@@ -145,6 +153,21 @@ def route(text: str) -> ToolCall | None:
                       r"com nome|sobre)\b", " ", rest)
         exts = [".pdf"] if "pdf" in t else []
         return ToolCall("find_files", {"query": re.sub(r"\s+", " ", rest).strip(), "days": days, "extensions": exts})
+    _CUR = {"dolar": "USD", "dolares": "USD", "euro": "EUR", "euros": "EUR", "libra": "GBP", "libras": "GBP",
+            "iene": "JPY", "ienes": "JPY", "peso argentino": "ARS", "pesos argentinos": "ARS", "real": "BRL",
+            "reais": "BRL", "bitcoin": "BTC"}
+    if m := re.search(r"(?:(\d+(?:[.,]\d+)?)\s+)?(dolares|dolar|euros|euro|libras|libra|ienes|iene|pesos argentinos|"
+                      r"peso argentino)(?:\s+(?:em|para|pra)\s+(reais|real|dolares|dolar|euros|euro))?", t):
+        if re.search(r"\b(quanto|converte|converter|cotacao|vale|valor|preco)\b", t) and "bitcoin" not in t:
+            amount = float((m.group(1) or "1").replace(",", "."))
+            return ToolCall("currency_convert", {"amount": amount, "from_currency": _CUR[m.group(2)],
+                                                 "to_currency": _CUR.get(m.group(3) or "reais", "BRL")})
+    if re.search(r"\b(proximo feriado|proximos feriados|feriados?( de| do ano| deste ano)?)\b", t):
+        return ToolCall("holidays", {"upcoming_only": "ano" not in t})
+    if m := re.search(r"\bcep\s*(\d{5})[- ]?(\d{3})\b", t):
+        return ToolCall("cep_lookup", {"cep": m.group(1) + m.group(2)})
+    if m := re.match(r"(?:pesquise|pesquisa|investigue|investiga) a fundo (?:sobre )?(.+)", t):
+        return ToolCall("deep_research", {"question": _orig(text, m.group(1))})
     if m := re.match(r"(?:pesquise|pesquisa|pesquisar|busque|busca|buscar|procure|procura)\s+(?:sobre |por )?(.+)", t):
         return ToolCall("web_search", {"query": m.group(1)})
     if m := re.match(r"(?:lembre(?:[- ]se)?|lembra|anote|anota|guarde|guarda)\s+(?:que |de que )?(.+)", t):
@@ -168,6 +191,15 @@ def summarize_tool_result(name: str, content: str) -> str:
     if name == "get_news" and data.get("top"):
         tops = " ".join(f"{i + 1}. {n['title']}." for i, n in enumerate(data["top"][:3]))
         return f"{msg} Destaques: {tops}"
+    if name == "news_search" and data.get("news"):
+        tops = " ".join(f"{i + 1}. {n['title']}." for i, n in enumerate(data["news"][:3]))
+        return f"{msg.split('. Informe')[0]}. {tops}"
+    if name == "deep_research" and data.get("sources"):
+        return (f"{msg.split('. Responda')[0]}: " + "; ".join(p["title"] or "" for p in data["sources"][:4]) +
+                ". Sem um modelo de linguagem não consigo sintetizar o conteúdo.")
+    if name == "holidays" and data.get("holidays"):
+        h = data["holidays"][0]
+        return f"O próximo feriado é {h['name']}, {h['weekday']}, {h['date'][8:]}/{h['date'][5:7]}."
     if name == "present_news" and payload.get("ok", True):
         return "Claro. Vamos às principais notícias."
     if name == "find_files" and data.get("files"):
