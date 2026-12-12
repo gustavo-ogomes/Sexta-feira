@@ -41,8 +41,10 @@ async def response_error(response: aiohttp.ClientResponse) -> ProviderError:
         if any(marker in detail for marker in ("invalid auth key", "api_key_invalid", "api key not valid",
                                                 "access_token_type_unsupported", "invalid authorization header")):
             return GeminiAuthError(KEY_REJECTED, status)
-        if "model" in detail:
-            return ProviderError("O Gemini não aceitou o modelo selecionado.", status=404)
+        if "thought_signature" in detail:
+            return ProviderError("O Gemini recusou a continuação da chamada de ferramenta.", status)
+        if "model_not_found" in detail or ("model" in detail and "not found" in detail):
+            return ProviderError("O modelo selecionado não está disponível no Gemini.", status=404)
     if status == 429:
         return ProviderError("O Gemini atingiu o limite de requisições ou de cota.", status)
     return ProviderError(f"O Gemini respondeu com erro HTTP {status}.", status)
@@ -132,9 +134,12 @@ class GeminiProvider(LLMProvider):
         except (aiohttp.ClientError, TimeoutError, ValueError):
             raise ProviderError("Falha de comunicação com a API do Gemini.") from None
         msg = (data.get("choices") or [{}])[0].get("message") or {}
-        calls = [ToolCall(tc["function"]["name"], parse_args(tc["function"].get("arguments")), tc.get("id") or "")
-                 for tc in msg.get("tool_calls") or [] if tc.get("function")]
+        calls = [
+            ToolCall(tc["function"]["name"], parse_args(tc["function"].get("arguments")), tc.get("id") or "",
+                     extra_content=tc.get("extra_content") or {})
+            for tc in msg.get("tool_calls") or [] if tc.get("function")
+        ]
         text = clean_text(msg.get("content") or "")
         if text and on_delta:
             await on_delta(text)
-        return LLMResponse(text, calls, self.name)
+        return LLMResponse(text, calls, self.name, extra_content=msg.get("extra_content") or {})

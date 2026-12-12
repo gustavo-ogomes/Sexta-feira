@@ -133,10 +133,17 @@ class Agent:
             if not resp.tool_calls:
                 final = resp.text
                 break
-            messages.append({"role": "assistant", "content": resp.text or "",
-                             "tool_calls": [{"id": c.id, "type": "function",
-                                             "function": {"name": c.name, "arguments": c.arguments}}
-                                            for c in resp.tool_calls]})
+            assistant: Message = {"role": "assistant", "content": resp.text or "", "tool_calls": []}
+            if resp.extra_content:
+                assistant["extra_content"] = resp.extra_content
+            for call in resp.tool_calls:
+                tool_call = {"id": call.id, "type": "function",
+                             "function": {"name": call.name, "arguments": call.arguments}}
+                if call.extra_content:
+                    # O Gemini exige a assinatura original ao receber o resultado desta ferramenta.
+                    tool_call["extra_content"] = call.extra_content
+                assistant["tool_calls"].append(tool_call)
+            messages.append(assistant)
             for call in resp.tool_calls:
                 if turn.cancel.is_set():
                     raise asyncio.CancelledError

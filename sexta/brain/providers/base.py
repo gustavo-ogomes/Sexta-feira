@@ -16,6 +16,7 @@ class ToolCall:
     name: str
     arguments: dict[str, Any]
     id: str = field(default_factory=lambda: "call_" + uuid.uuid4().hex[:10])
+    extra_content: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -23,6 +24,7 @@ class LLMResponse:
     text: str = ""
     tool_calls: list[ToolCall] = field(default_factory=list)
     provider: str = ""
+    extra_content: dict[str, Any] = field(default_factory=dict)
 
 
 class ProviderError(RuntimeError):

@@ -47,6 +47,55 @@ async def test_cloud_tool_protocol(monkeypatch):
         await runner.cleanup()
 
 
+async def test_gemini_tool_round_trip_preserves_signatures(settings, bus, memory, monkeypatch):
+    from sexta.app import build_providers
+    from sexta.brain.agent import Agent
+    from sexta.security.permissions import PermissionManager
+    from sexta.tools import all_tools
+    from sexta.tools.base import Turn
+    from sexta.tools.registry import ToolRegistry
+
+    signature = {"google": {"thought_signature": "signed-tool-call"}}
+    message_meta = {"google": {"thought_signature": "signed-assistant-message"}}
+    requests = []
+
+    async def completions(request):
+        body = await request.json()
+        requests.append(body)
+        if len(requests) == 1:
+            return web.json_response({"choices": [{"message": {
+                "role": "assistant", "extra_content": message_meta,
+                "tool_calls": [
+                    {"id": "call_signed", "type": "function", "extra_content": signature,
+                     "function": {"name": "get_datetime", "arguments": "{}"}},
+                    {"id": "call_sibling", "type": "function",
+                     "function": {"name": "get_datetime", "arguments": "{}"}},
+                ],
+            }}]})
+        assistant, result, sibling = body["messages"][-3:]
+        calls = assistant["tool_calls"]
+        if (assistant.get("extra_content") != message_meta or calls[0].get("extra_content") != signature
+                or calls[1].get("extra_content") is not None or result["tool_call_id"] != "call_signed"
+                or sibling["tool_call_id"] != "call_sibling" or calls[0]["function"]["arguments"] != "{}"):
+            return web.json_response({"error": {"message": "Missing thought_signature"}}, status=400)
+        return web.json_response({"choices": [{"message": {"content": "Recebi o horário."}}]})
+
+    server = web.Application()
+    server.router.add_post("/v1/chat/completions", completions)
+    runner, port = await _serve(server)
+    settings.llm.gemini = CloudLLMCfg(base_url=f"http://127.0.0.1:{port}/v1", models=["gemini-test"])
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    registry = ToolRegistry(PermissionManager(bus, 1))
+    registry.register(next(tool for tool in all_tools() if tool.name == "get_datetime"))
+    agent = Agent(settings, bus, memory, registry, build_providers(settings), {})
+    try:
+        assert await agent.respond(Turn("Que horas são?"), memory.new_conversation()) == "Recebi o horário."
+        assert agent.active.name == "gemini"
+        assert len(requests) == 2
+    finally:
+        await runner.cleanup()
+
+
 async def test_activation_flow(settings):
     settings.llm.chain = ["offline"]
     app = SextaApp(settings, Options(voice=False, prefetch=False, telemetry=False))

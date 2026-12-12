@@ -195,7 +195,7 @@ class OfflineProvider(LLMProvider):
                 return LLMResponse("", [call], self.name)
             text = ("Estou em modo limitado, sem um modelo de linguagem ativo, então só entendo comandos diretos — "
                     "abrir ou fechar aplicativos, tocar música, notícias, pesquisar, arquivos, volume e informações "
-                    "do sistema. Para conversar livremente, configure uma chave válida do Gemini em Sistema.")
+                    "do sistema. Para conversar livremente, confira o estado do Gemini em Sistema.")
         if on_delta:
             await on_delta(text)
         return LLMResponse(text, [], self.name)
