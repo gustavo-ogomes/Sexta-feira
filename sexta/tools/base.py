@@ -79,6 +79,7 @@ class Turn:
     tainted: bool = False             # conteúdo externo entrou no contexto deste turno
     cancel: asyncio.Event = field(default_factory=asyncio.Event)
     followup: dict[str, Any] = field(default_factory=dict)   # ação do orquestrador após a resposta (ex.: apresentar notícias)
+    trace: dict[str, Any] = field(default_factory=dict)      # métricas do turno (sem conteúdo): brain/traces.py
 
 
 @dataclass

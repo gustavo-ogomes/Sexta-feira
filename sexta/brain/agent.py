@@ -5,6 +5,7 @@ import asyncio
 import datetime as dt
 import logging
 import re
+import time
 from typing import Awaitable, Callable
 
 from ..config import Settings
@@ -13,13 +14,14 @@ from ..memory.store import MemoryStore
 from ..tools.base import ToolContext, Turn
 from ..tools.registry import ToolRegistry
 from .prompts import system_prompt
+from .traces import Traces
 from .providers.base import LLMProvider, LLMResponse, Message, ProviderError
 
 log = logging.getLogger(__name__)
 
 StateHook = Callable[[str, str], Awaitable[None]]   # (estado, detalhe)
 
-SEARCH_TOOLS = {"web_search", "read_webpage", "wikipedia", "get_news", "find_files", "memory_search"}
+SEARCH_TOOLS = {"news_search", "deep_research", "web_search", "read_webpage", "wikipedia", "get_news", "find_files", "memory_search"}
 
 
 def speakable(text: str, limit: int = 420) -> str:
@@ -46,6 +48,7 @@ class Agent:
         self.providers = providers
         self.services = services
         self.active: LLMProvider | None = None
+        self.traces = Traces(settings.path("data/traces.jsonl"))
 
     async def pick_provider(self, exclude: set[str] = frozenset()) -> LLMProvider:
         for p in self.providers:
@@ -102,14 +105,25 @@ class Agent:
 
     async def respond(self, turn: Turn, conversation_id: int, on_state: StateHook | None = None) -> str:
         tried: set[str] = set()
-        while True:
-            provider = await self.pick_provider(tried)
-            try:
-                return await self._run(provider, turn, conversation_id, on_state)
-            except ProviderError as e:
-                log.warning("Provedor %s falhou: %s", provider.name, e)
-                tried.add(provider.name)
-                await self.bus.publish("brain.error", {"provider": provider.name, "error": str(e)})
+        t0 = time.monotonic()
+        trace: dict = {"tools": [], "fallbacks": []}
+        turn.trace = trace
+        try:
+            while True:
+                provider = await self.pick_provider(tried)
+                trace["provider"] = provider.label
+                try:
+                    out = await self._run(provider, turn, conversation_id, on_state)
+                    trace["ok"] = True
+                    return out
+                except ProviderError as e:
+                    log.warning("Provedor %s falhou: %s", provider.name, e)
+                    tried.add(provider.name)
+                    trace["fallbacks"].append(provider.name)
+                    await self.bus.publish("brain.error", {"provider": provider.name, "error": str(e)})
+        finally:
+            trace["seconds"] = round(time.monotonic() - t0, 2)
+            self.traces.record(trace)
 
     async def _run(self, provider: LLMProvider, turn: Turn, conversation_id: int,
                    on_state: StateHook | None) -> str:
@@ -150,6 +164,7 @@ class Agent:
                 if on_state:
                     await on_state("searching" if call.name in SEARCH_TOOLS else "executing", call.name)
                 result = await self.registry.call(call.name, call.arguments, ctx)
+                getattr(turn, "trace", {}).setdefault("tools", []).append({"name": call.name, "ok": result.ok})
                 messages.append({"role": "tool", "tool_call_id": call.id, "name": call.name,
                                  "content": result.for_llm()})
         else:

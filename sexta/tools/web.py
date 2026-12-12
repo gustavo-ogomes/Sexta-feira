@@ -27,11 +27,29 @@ class WebSearchTool(Tool):
         try:
             results = await ctx.services["web"].search(args.query, args.max_results, news=args.kind == "news")
         except SearchUnavailable as e:
-            return ToolResult(False, str(e))
+            results = await self._fallback(args, ctx)
+            if not results:
+                return ToolResult(False, str(e))
         if not results:
             return ToolResult(True, "A busca não retornou resultados.", {"results": []})
         return ToolResult(True, f"{len(results)} resultado(s) para '{args.query}'.", {"results": results},
                           display={"kind": "search", "query": args.query, "results": results}, untrusted=True)
+
+
+    @staticmethod
+    async def _fallback(args: SearchArgs, ctx: ToolContext) -> list[dict]:
+        """Busca principal fora do ar: notícias pelo Google Notícias (RSS); conhecimento geral pela Wikipédia."""
+        from ..news.aggregator import search_topic
+
+        try:
+            if args.kind == "news" and ctx.services.get("news"):
+                items = await search_topic(ctx.services["news"], args.query, 168, args.max_results)
+                return [{"title": i.title, "url": i.link, "snippet": i.summary[:220], "date": i.published,
+                         "source": i.source} for i in items]
+            page = await ctx.services["web"].wikipedia(args.query)
+            return [{"title": page["title"], "url": page["url"], "snippet": (page["summary"] or "")[:400]}] if page else []
+        except Exception:  # noqa: BLE001 — reserva da reserva: sem resultado
+            return []
 
 
 class UrlArgs(Args):

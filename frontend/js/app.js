@@ -18,17 +18,27 @@ const TOOL_LABEL = { market_quote: "Cotação", market_overview: "Mercado", rada
   move_file: "Mover arquivo", delete_file: "Excluir arquivo", plan_organize_folder: "Planejar organização", apply_organize_plan: "Organizar pasta",
   web_search: "Pesquisa na web", read_webpage: "Ler página", wikipedia: "Wikipédia", get_news: "Notícias", play_music: "Tocar música", set_reminder: "Lembrete", list_reminders: "Lembretes", cancel_reminder: "Cancelar lembrete", weather: "Previsão do tempo", window_control: "Janelas", daily_briefing: "Resumo do dia", screenshot: "Captura de tela",
   spotify_connect: "Conectar Spotify", memory_save: "Guardar memória", memory_search: "Buscar memória", memory_forget: "Apagar memória", ui_mode: "Interface",
-  vault_search: "Busca nas notas", vault_read: "Ler nota", list_skills: "Habilidades", show_brain_map: "Mapa neural", study_now: "Estudar" };
+  vault_search: "Busca nas notas", vault_read: "Ler nota", list_skills: "Habilidades", show_brain_map: "Mapa neural", study_now: "Estudar",
+  news_search: "Notícias do assunto", deep_research: "Pesquisa aprofundada", currency_convert: "Câmbio", calculate: "Cálculo",
+  convert_units: "Conversão", holidays: "Feriados", cep_lookup: "CEP" };
 
 const scene = new CoreScene($("#scene"));
 window.__core = scene;
 let briefing = null;     // apresentação de notícias (criada mais abaixo)   // depuração/testes visuais
-function applyTheme(name) {
-  if (!THEMES[name]) name = "ciano";
-  scene.setTheme(name); document.body.dataset.theme = name; localStorage.setItem("sexta.theme", name);
+function savePref(k, v) { localStorage.setItem("sexta." + k, typeof v === "boolean" ? (v ? "1" : "0") : v); if (typeof link !== "undefined") link.send("ui.prefs", { [k]: v }); }
+function applyTheme(name, save = true) {
+  if (!THEMES[name]) name = "azul";
+  scene.setTheme(name); document.body.dataset.theme = name; if (save) savePref("theme", name);
   const sel = $("#set-theme"); if (sel) sel.value = name;
 }
-applyTheme(localStorage.getItem("sexta.theme") || "azul");
+function applyPrefs(p) {   // preferências salvas no servidor (data/ui_prefs.json) valem mais que o localStorage
+  if (!p) return;
+  applyTheme(p.theme, false); scene.setStyle(p.orb); $("#set-orb").value = p.orb;
+  document.body.classList.toggle("lowfx", !!p.lowfx); $("#set-lowfx").checked = !!p.lowfx;
+  sfx.set(!!p.sfx); $("#set-sfx").checked = !!p.sfx;
+  for (const [k, v] of Object.entries(p)) localStorage.setItem("sexta." + k, typeof v === "boolean" ? (v ? "1" : "0") : v);
+}
+applyTheme(localStorage.getItem("sexta.theme") || "azul", false);
 scene.setStyle(localStorage.getItem("sexta.orb") || "fios");
 document.body.classList.toggle("lowfx", localStorage.getItem("sexta.lowfx") === "1");
 const link = new Link();
@@ -300,11 +310,11 @@ $("#set-speech").onchange = (e) => link.send("ui.setting", { key: "speech", valu
 $("#sys-save").onclick = () => link.send("ui.setting", { key: "speech", value: $("#set-speech").checked, persist: true });
 $("#set-theme").onchange = (e) => applyTheme(e.target.value);
 $("#set-orb").value = localStorage.getItem("sexta.orb") || "fios";
-$("#set-orb").onchange = (e) => { scene.setStyle(e.target.value); localStorage.setItem("sexta.orb", e.target.value); };
+$("#set-orb").onchange = (e) => { scene.setStyle(e.target.value); savePref("orb", e.target.value); };
 $("#set-lowfx").checked = document.body.classList.contains("lowfx");
 $("#set-sfx").checked = localStorage.getItem("sexta.sfx") !== "0";
-$("#set-sfx").onchange = (e) => { sfx.set(e.target.checked); if (e.target.checked) sfx.play("confirm"); };
-$("#set-lowfx").onchange = (e) => { document.body.classList.toggle("lowfx", e.target.checked); localStorage.setItem("sexta.lowfx", e.target.checked ? "1" : "0"); };
+$("#set-sfx").onchange = (e) => { sfx.set(e.target.checked); savePref("sfx", e.target.checked); if (e.target.checked) sfx.play("confirm"); };
+$("#set-lowfx").onchange = (e) => { document.body.classList.toggle("lowfx", e.target.checked); savePref("lowfx", e.target.checked); };
 $("#set-barge").onchange = (e) => link.send("ui.setting", { key: "barge_in", value: e.target.checked });
 $("#set-voice").onchange = (e) => link.send("ui.voice", { voice: e.target.value });
 $("#set-preset").onchange = (e) => link.send("ui.voice", { preset: e.target.value });
@@ -337,6 +347,7 @@ link.on("status", (d) => {
   const ago = d.news.last_fetch ? `${Math.round((Date.now() / 1000 - d.news.last_fetch) / 60)} min atrás` : "ainda não";
   $("#sys-body").innerHTML =
     `<h3>Inteligência</h3>` + d.llm.map((p) => row(p.label + (p.active ? " · em uso" : ""), p.available ? (p.limited ? "sem IA (regras)" : "disponível") : "indisponível", p.available)).join("") +
+    (d.perf && d.perf.turns ? row("Desempenho", `${d.perf.turns} pedidos · mediana ${d.perf.median_s}s · 90% em até ${d.perf.p90_s}s · sucesso ${Math.round(d.perf.ok_rate * 100)}%`) : "") +
     `<h3>Voz</h3>` + row("Microfone", v.mic ? "ativo" : (v.error || "desligado"), v.mic) + row("Palavra de ativação", v.wake || "—", !!v.wake) +
     row("Reconhecimento", v.stt || "—", !!v.stt) + row("Síntese", `${d.tts.provider} (${d.tts.sink})`, d.tts.enabled) +
     row("Cadeia de vozes", d.tts.chain.join(" → ")) + row("Ativação completa feita", v.armed ? "sim" : "não — diga a frase completa", v.armed) +
@@ -396,6 +407,7 @@ link.on("link", (d) => {
 });
 link.on("hello.ok", (d) => {
   ui.config = d.config;
+  applyPrefs(d.prefs);
   const name = d.config.assistant.name;
   document.title = name; $("#brand-name").textContent = name; $("#boot-name").textContent = name;
   $("#version").textContent = d.version;

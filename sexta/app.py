@@ -30,6 +30,7 @@ from .security.paths import PathGuard
 from .security.permissions import PermissionManager
 from .server.app import UIServer
 from .shell import instance
+from .core import ui_prefs
 from .tools import all_tools, winapi
 from .brain.learner import Learner
 from .brain.skills import SkillStore
@@ -341,6 +342,7 @@ class SextaApp:
             "tools": self.registry.describe(), "platform": sys.platform,
             "news_ready": bool(self.services["news"].last_result),
             "pending": [pc.public() for pc in self.permissions.pending.values()],
+            "prefs": ui_prefs.load(self.settings.path("data/ui_prefs.json")),
         })
 
     async def handle_ui(self, topic: str, data: dict[str, Any], ws) -> None:
@@ -445,6 +447,8 @@ class SextaApp:
             if data.get("persist"):
                 self._persist_ui()
             await self.server.send(ws, "status", await self.status())
+        elif topic == "ui.prefs":
+            await asyncio.to_thread(ui_prefs.update, self.settings.path("data/ui_prefs.json"), data)
         elif topic == "ui.apikey":
             name = str(data.get("name", ""))
             value = str(data.get("value", "")).strip()
@@ -546,6 +550,7 @@ class SextaApp:
             "reminders": len(self.services["reminders"].all()),
             "roots": [str(r) for r in self.services["paths"].roots],
             "tools": len(self.registry.describe()),
+            "perf": self.agent.traces.summary(),
         }
 
     async def set_mic(self, enabled: bool) -> None:

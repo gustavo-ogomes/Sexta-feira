@@ -351,3 +351,52 @@ class NewsAggregator:
             await self.bus.publish("news.done", {"items": [i.public() for i in ranked], "errors": self.errors,
                                                  "fetched_at": dt.datetime.now().astimezone().isoformat()})
         return ranked
+
+
+GNEWS_SEARCH = "https://news.google.com/rss/search?q={q}&hl=pt-BR&gl=BR&ceid=BR:pt-419"
+
+
+def matches(item: NewsItem, query: str) -> bool:
+    q = _tokens(query) or {w for w in norm_title(query).split() if len(w) > 1}
+    if not q:
+        return False
+    text = _tokens(f"{item.title} {item.summary}") | set(norm_title(f"{item.title} {item.summary}").split())
+    return len(q & text) >= max(1, (len(q) + 1) // 2)
+
+
+async def search_topic(agg: NewsAggregator, query: str, hours: float = 72, limit: int = 10,
+                       session: aiohttp.ClientSession | None = None) -> list[NewsItem]:
+    """Notícias sobre um ASSUNTO: Google Notícias (busca RSS, com data) + o que já está no cache dos feeds.
+
+    Mantém a distinção entre data de publicação e data do fato; ordena por relevância e recência.
+    """
+    from urllib.parse import quote_plus
+
+    days = max(1, int(round(hours / 24)))
+    feed = FeedCfg(name="Google Notícias", url=GNEWS_SEARCH.format(q=quote_plus(f"{query} when:{days}d")),
+                   category="busca")
+    now = dt.datetime.now(dt.timezone.utc)
+    own = session is None
+    session = session or web_session()
+    items: list[NewsItem] = []
+    try:
+        try:
+            async with session.get(feed.url, headers={"User-Agent": UA}, timeout=aiohttp.ClientTimeout(total=12)) as r:
+                if r.status == 200:
+                    body = await r.read()
+                    items = await asyncio.to_thread(parse_feed, body, feed, now, hours, limit * 3)
+                else:
+                    agg.errors[feed.name] = f"HTTP {r.status}"
+        except (aiohttp.ClientError, asyncio.TimeoutError) as e:
+            agg.errors[feed.name] = str(e) or type(e).__name__
+    finally:
+        if own:
+            await session.close()
+    pool = list(agg.last_result) + [i for _, lst in agg._cache.values() for i in lst]
+    seen = {norm_title(i.title) for i in items}
+    for it in pool:
+        nt = norm_title(it.title)
+        if nt not in seen and matches(it, query) and (it.age_hours is None or it.age_hours <= hours):
+            seen.add(nt)
+            items.append(it)
+    return NewsAggregator.rank(items)[:limit]
