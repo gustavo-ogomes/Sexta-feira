@@ -57,8 +57,9 @@ com uma conta comum do Windows. Para desinstalar, use **Desinstalar SEXTA-FEIRA*
 
 ### Como atualizar
 
-A partir da v0.1.1, o **`ATUALIZAR.bat`** da pasta instalada usa o pacote local, quando disponível,
-ou baixa a última versão do GitHub. Para atualizar de uma versão anterior, baixe o ZIP mais recente,
+A partir da v0.2.0, o **`ATUALIZAR.bat`** e o **`INSTALAR.bat`** comparam as versões disponíveis — o código da
+pasta, o pacote local (`Pacotes\SEXTA-FEIRA.zip`) e a última release do GitHub — e instalam a **mais nova**
+(o download do GitHub é conferido por tamanho e SHA-256). Sem internet, usam o que está no PC; `--offline` força isso. Para atualizar de uma versão anterior, baixe o ZIP mais recente,
 extraia em uma pasta separada e execute **`ATUALIZAR.bat`** nessa pasta.
 A atualização preserva a memória, as configurações, a chave do Gemini e os atalhos.
 

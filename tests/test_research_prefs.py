@@ -89,3 +89,28 @@ def test_traces_keep_metrics_only(tmp_path):
     assert "segredo" not in raw and raw.count("\n") == 2
     s = t.summary()
     assert s["turns"] == 2 and s["fallbacks"] == 1 and s["top_tools"] == [("web_search", 1)]
+
+
+def test_installer_picks_newest_source(tmp_path):
+    import zipfile
+
+    from scripts import installer
+
+    def tree(folder, ver):
+        (folder / "sexta").mkdir(parents=True)
+        (folder / "sexta" / "__init__.py").write_text(f'__version__ = "{ver}"\n', encoding="utf-8")
+
+    src, target = tmp_path / "src", tmp_path / "app"
+    tree(src, "0.2.0")
+    tree(target, "0.1.2")
+    (target / installer.MARKER).write_text("x")
+    pkg = tmp_path / "pkg.zip"
+    with zipfile.ZipFile(pkg, "w") as z:
+        z.writestr("sexta/__init__.py", '__version__ = "0.1.9"\n')
+    gh = {"tag_name": "v0.3.0"}
+    assert installer.choose_source(src, target, pkg, True, gh) == ("github", (0, 3, 0))
+    assert installer.choose_source(src, target, pkg, True, {"tag_name": "v0.2.0"})[0] == "src"   # empate: sem download
+    assert installer.choose_source(src, target, pkg, True, None)[0] == "src"
+    assert installer.choose_source(target, target, None, True, {"tag_name": "v0.1.2"})[0] == "current"
+    assert installer.choose_source(target, target, pkg, True, None)[0] == "local"
+    assert installer.choose_source(target, target, None, True, {"tag_name": "bad"})[0] == "current"

@@ -12,20 +12,21 @@ from .base import Args, RiskLevel, Tool, ToolContext, ToolResult
 
 class SearchArgs(Args):
     query: str = Field(..., min_length=2, max_length=300)
-    kind: Literal["web", "news"] = "web"
+    kind: Literal["web", "news", "videos"] = "web"
     max_results: int = Field(6, ge=1, le=10)
 
 
 class WebSearchTool(Tool):
     name = "web_search"
     description = ("Pesquisa informações atuais na internet. Use para fatos recentes, preços, eventos, ou quando "
-                   "não tiver certeza. kind='news' busca notícias com data.")
+                   "não tiver certeza. kind='news' busca notícias com data; kind='videos' busca vídeos (YouTube etc.).")
     Args = SearchArgs
 
     async def run(self, args: SearchArgs, ctx: ToolContext) -> ToolResult:
         await ctx.bus.publish("activity", {"kind": "searching", "text": f"Pesquisando: {args.query}"})
         try:
-            results = await ctx.services["web"].search(args.query, args.max_results, news=args.kind == "news")
+            results = await ctx.services["web"].search(args.query, args.max_results, news=args.kind == "news",
+                                                       videos=args.kind == "videos")
         except SearchUnavailable as e:
             results = await self._fallback(args, ctx)
             if not results:

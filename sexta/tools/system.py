@@ -173,6 +173,46 @@ class Screenshot(Tool):
         return ToolResult(True, "Captura salva em Imagens, Capturas de Tela.")
 
 
+class ClipArgs(Args):
+    action: Literal["read", "copy"] = Field(..., description="read = ler o texto copiado; copy = copiar um texto")
+    text: str = Field("", max_length=20000, description="Texto a copiar (action=copy)")
+
+
+def _clip(action: str, text: str = "") -> str:
+    import win32clipboard as cb  # pywin32
+
+    cb.OpenClipboard()
+    try:
+        if action == "copy":
+            cb.EmptyClipboard()
+            cb.SetClipboardText(text, cb.CF_UNICODETEXT)
+            return text
+        return cb.GetClipboardData(cb.CF_UNICODETEXT) if cb.IsClipboardFormatAvailable(cb.CF_UNICODETEXT) else ""
+    finally:
+        cb.CloseClipboard()
+
+
+class Clipboard(Tool):
+    name = "clipboard"
+    description = ("Área de transferência: 'read' lê o texto que o usuário copiou (para resumir, traduzir, "
+                   "corrigir); 'copy' copia um texto pronto (ex.: resposta, e-mail, código) para ele colar.")
+    Args = ClipArgs
+    risk = RiskLevel.LOW
+    platforms = ("win32",)
+
+    async def run(self, args: ClipArgs, ctx: ToolContext) -> ToolResult:
+        try:
+            got = await asyncio.to_thread(_clip, args.action, args.text)
+        except Exception as e:  # noqa: BLE001 — área de transferência ocupada por outro programa
+            return ToolResult(False, f"Área de transferência indisponível: {e}")
+        if args.action == "copy":
+            return ToolResult(True, f"Copiado ({len(got)} caracteres). É só colar com Ctrl+V.")
+        if not got:
+            return ToolResult(False, "Não há texto na área de transferência.")
+        return ToolResult(True, f"Texto copiado pelo usuário ({len(got)} caracteres).", {"text": got[:8000]},
+                          untrusted=True)
+
+
 class VolumeArgs(Args):
     level: int = Field(..., ge=0, le=100)
 
@@ -226,4 +266,4 @@ class SetAutostart(Tool):
         return ToolResult(True, "Inicialização automática " + ("ativada." if args.enabled else "desativada."))
 
 
-TOOLS = [SystemInfo(), DiskUsage(), ListProcesses(), DateTime(), MediaControl(), SetVolume(), SetAutostart(), Screenshot()]
+TOOLS = [Clipboard(), SystemInfo(), DiskUsage(), ListProcesses(), DateTime(), MediaControl(), SetVolume(), SetAutostart(), Screenshot()]

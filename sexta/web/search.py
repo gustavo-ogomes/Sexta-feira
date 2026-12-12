@@ -39,9 +39,12 @@ class WebSearch:
     def __init__(self, cfg: WebCfg) -> None:
         self.cfg = cfg
 
-    async def search(self, query: str, max_results: int | None = None, news: bool = False) -> list[dict[str, Any]]:
+    async def search(self, query: str, max_results: int | None = None, news: bool = False,
+                     videos: bool = False) -> list[dict[str, Any]]:
         n = max_results or self.cfg.max_results
         backend = self.cfg.search_backend
+        if videos:
+            return await asyncio.to_thread(self._ddgs_videos, query, n)
         if backend == "searxng" and self.cfg.searxng_url:
             return await self._searxng(query, n, news)
         if backend == "ddgs":
@@ -63,6 +66,18 @@ class WebSearch:
                 return [{"title": r.get("title"), "url": r.get("href"), "snippet": r.get("body")} for r in raw]
         except Exception as e:  # noqa: BLE001 — biblioteca não oficial, várias exceções possíveis
             raise SearchUnavailable(f"Busca indisponível no momento: {e}") from e
+
+    def _ddgs_videos(self, query: str, n: int) -> list[dict[str, Any]]:
+        try:
+            from ddgs import DDGS
+
+            with DDGS() as d:
+                raw = d.videos(query, region="br-pt", max_results=n)
+        except Exception as e:  # noqa: BLE001
+            raise SearchUnavailable(f"Busca de vídeos indisponível: {e}") from e
+        return [{"title": r.get("title"), "url": r.get("content"), "snippet": r.get("description"),
+                 "date": r.get("published"), "source": r.get("publisher"), "duration": r.get("duration"),
+                 "image": (r.get("images") or {}).get("medium")} for r in raw]
 
     async def _searxng(self, query: str, n: int, news: bool) -> list[dict[str, Any]]:
         params = {"q": query, "format": "json", "language": "pt-BR"}

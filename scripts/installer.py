@@ -139,13 +139,63 @@ def unpack_package(package: Path, target: Path) -> None:
 
 
 # ------------------------------------------------------------------------------------------------ 1. cópia
-def download_latest_package(destination: Path) -> None:
-    """Busca o ZIP oficial, conferindo tamanho e SHA-256 antes de extrair."""
+VERSION_RE = re.compile(r'__version__\s*=\s*"([0-9]+\.[0-9]+\.[0-9]+)"')
+
+
+def parse_version(text: str | None) -> tuple[int, ...]:
+    m = re.search(r"([0-9]+)\.([0-9]+)\.([0-9]+)", text or "")
+    return tuple(int(x) for x in m.groups()) if m else (0, 0, 0)
+
+
+def folder_version(folder: Path) -> tuple[int, ...]:
+    try:
+        m = VERSION_RE.search((folder / "sexta" / "__init__.py").read_text(encoding="utf-8"))
+    except OSError:
+        return (0, 0, 0)
+    return parse_version(m.group(1)) if m else (0, 0, 0)
+
+
+def zip_version(package: Path) -> tuple[int, ...]:
+    try:
+        with zipfile.ZipFile(package) as archive:
+            m = VERSION_RE.search(archive.read("sexta/__init__.py").decode("utf-8", "replace"))
+    except (OSError, KeyError, zipfile.BadZipFile):
+        return (0, 0, 0)
+    return parse_version(m.group(1)) if m else (0, 0, 0)
+
+
+def latest_release() -> dict:
     metadata_url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
     request = urllib.request.Request(metadata_url, headers={"Accept": "application/vnd.github+json",
                                                             "User-Agent": "Sexta-Feira-Atualizador"})
     with urllib.request.urlopen(request, timeout=20) as response:
-        release = json.load(response)
+        return json.load(response)
+
+
+def choose_source(src: Path, target: Path, local_package: Path | None, update: bool,
+                  github: dict | None) -> tuple[str, tuple[int, ...]]:
+    """Escolhe a versão MAIS NOVA entre: código desta pasta, pacote local e a última release do GitHub.
+
+    Empate: prefere o que já está no PC (sem download). Retorna ("src" | "local" | "github" | "current", versão).
+    """
+    options: list[tuple[tuple[int, ...], int, str]] = []
+    if src != target:
+        options.append((folder_version(src), 3, "src"))
+    if local_package is not None and local_package.is_file():
+        options.append((zip_version(local_package), 2, "local"))
+    if github and re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", github.get("tag_name", "")):
+        options.append((parse_version(github["tag_name"]), 1, "github"))
+    if not options:
+        return "current", folder_version(target)
+    version, _, kind = max(options)
+    if update and (target / MARKER).is_file() and version <= folder_version(target) and src == target:
+        return "current", folder_version(target)
+    return kind, version
+
+
+def download_latest_package(destination: Path, release: dict | None = None) -> None:
+    """Busca o ZIP oficial, conferindo tamanho e SHA-256 antes de extrair."""
+    release = release or latest_release()
     tag = release.get("tag_name", "")
     if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
         raise ValueError("A versão publicada tem um identificador inválido.")
@@ -262,6 +312,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-start", action="store_true")
     ap.add_argument("--desktop", action="store_true")
     ap.add_argument("--update", action="store_true", help="atualização rápida: sem perguntas, mantém tudo como está")
+    ap.add_argument("--offline", action="store_true", help="não consulta o GitHub; usa só o que está neste PC")
     a = ap.parse_args(argv)
     ASSUME_YES = a.yes or a.update
     if not ((3, 11) <= sys.version_info[:2] <= (3, 13)):
@@ -270,23 +321,42 @@ def main(argv: list[str] | None = None) -> int:
     target = (a.dir or default_target()).resolve()
     local_package = target.parent / "Pacotes" / PACKAGE_NAME
     using_local_layout = SRC == (target.parent / "Codigo") or (SRC == target and (SRC / MARKER).is_file())
-    package = a.package or (local_package if using_local_layout and local_package.is_file() else None)
-    from_github = package is None and a.update and SRC == target and (target / MARKER).is_file()
-    if package is None and not from_github:
-        return install(a, target, SRC)
+    package = a.package
+    github = None
+    if package is None and not a.offline:
+        try:
+            github = latest_release()
+        except (OSError, ValueError) as error:
+            print(f"  GitHub indisponível agora ({error}); usando a versão que está neste PC.")
+    kind = "package" if package else None
+    if package is None:
+        kind, version = choose_source(SRC, target, local_package if using_local_layout else None, a.update, github)
+        print(f"  Versão escolhida: {'.'.join(map(str, version))} "
+              f"({ {'src': 'esta pasta', 'local': 'pacote local', 'github': 'GitHub', 'current': 'já instalada'}[kind] })")
+        if kind == "current":
+            print("  A SEXTA-FEIRA já está na versão mais recente.")
+            return 0
+        if kind == "src":
+            return install(a, target, SRC)
+        if kind == "local":
+            package = local_package
     try:
         with TemporaryDirectory(prefix="sexta-pacote-") as staging:
             source = Path(staging) / "codigo"
             source.mkdir()
-            if from_github:
+            if kind == "github":
                 package = Path(staging) / PACKAGE_NAME
-                download_latest_package(package)
+                download_latest_package(package, github)
             else:
                 print(f"  Pacote local: {package}")
             unpack_package(package, source)
-            return install(a, target, source, f"https://github.com/{GITHUB_REPO}/releases/latest" if from_github else package)
+            return install(a, target, source, f"https://github.com/{GITHUB_REPO}/releases/latest"
+                           if kind == "github" else package)
     except (OSError, zipfile.BadZipFile, ValueError) as error:
         print(f"  Falha ao preparar o pacote: {error}")
+        if kind == "github" and SRC != target:
+            print("  Instalando a versão desta pasta.")
+            return install(a, target, SRC)
         return 1
 
 

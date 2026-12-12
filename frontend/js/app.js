@@ -20,7 +20,7 @@ const TOOL_LABEL = { market_quote: "Cotação", market_overview: "Mercado", rada
   spotify_connect: "Conectar Spotify", memory_save: "Guardar memória", memory_search: "Buscar memória", memory_forget: "Apagar memória", ui_mode: "Interface",
   vault_search: "Busca nas notas", vault_read: "Ler nota", list_skills: "Habilidades", show_brain_map: "Mapa neural", study_now: "Estudar",
   news_search: "Notícias do assunto", deep_research: "Pesquisa aprofundada", currency_convert: "Câmbio", calculate: "Cálculo",
-  convert_units: "Conversão", holidays: "Feriados", cep_lookup: "CEP" };
+  convert_units: "Conversão", holidays: "Feriados", cep_lookup: "CEP", clipboard: "Área de transferência" };
 
 const scene = new CoreScene($("#scene"));
 window.__core = scene;
