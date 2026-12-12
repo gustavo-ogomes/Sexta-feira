@@ -50,6 +50,10 @@ class NewsSearch(Tool):
             more = []
         if not items and not more:
             return ToolResult(False, f"Não encontrei notícias recentes sobre '{args.query}'.")
+        if items:      # mostra no painel de notícias (cartões), sem trocar o resultado geral guardado
+            await ctx.bus.publish("ui.layout", {"mode": "news", "categories": []})
+            await ctx.bus.publish("news.done", {"items": [i.public() for i in items], "errors": {}, "topic": args.query,
+                                                "fetched_at": dt.datetime.now().astimezone().isoformat()})
         rows = [{"title": i.title, "url": i.link, "source": i.source, "published": i.published,
                  "event_date": i.event_date, "age_hours": i.age_hours, "summary": i.summary[:220],
                  "also_reported_by": i.extra.get("also", [])} for i in items] + more

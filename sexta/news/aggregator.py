@@ -34,6 +34,7 @@ CATEGORY_LABELS = {
     "internacional": "Internacional", "nacional": "Nacional", "tecnologia": "Tecnologia",
     "ia": "Inteligência Artificial", "ciencia": "Ciência", "economia": "Economia",
     "entretenimento": "Entretenimento", "geral": "Geral", "mercado": "Mercado", "financas": "Finanças",
+    "busca": "Busca",
 }
 
 MONTHS = {"janeiro": 1, "fevereiro": 2, "marco": 3, "março": 3, "abril": 4, "maio": 5, "junho": 6, "julho": 7,

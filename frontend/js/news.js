@@ -102,7 +102,9 @@ export class NewsBoard {
     for (const it of d.items) this.upsert(it, !this.items.has(it.id));
     const errs = Object.keys(d.errors || {}).length;
     const when = d.fetched_at ? new Date(d.fetched_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
-    this.meta.textContent = `${d.items.length} notícias · atualizado às ${when}${errs ? ` · ${errs} fonte(s) indisponível(is)` : ""}`;
+    if (d.topic) { this.filter.clear(); this.applyFilter(false); }
+    this.meta.textContent = d.topic ? `${d.items.length} notícias sobre “${d.topic}” · ${when} · “Atualizar” volta ao geral`
+      : `${d.items.length} notícias · atualizado às ${when}${errs ? ` · ${errs} fonte(s) indisponível(is)` : ""}`;
     if (!d.items.length) this.grid.innerHTML = `<div class="news-empty">Nenhuma notícia recente obtida.<br>Verifique a conexão com a internet ou os endereços dos feeds em config/default.toml.</div>`;
   }
 

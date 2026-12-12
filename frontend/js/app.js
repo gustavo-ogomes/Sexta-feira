@@ -243,6 +243,11 @@ function renderProvider(p) {
 const news = new NewsBoard($("#news"), {
   onOpen: (url) => link.send("ui.open_url", { url }),
 });
+$("#news-search").onsubmit = (e) => {
+  e.preventDefault();
+  const q = $("#news-q").value.trim();
+  if (q.length >= 2) { link.send("ui.text", { text: `notícias sobre ${q}` }); $("#news-q").value = ""; }
+};
 $("#news-refresh").onclick = () => link.send("ui.news", { categories: news.selectedCategories() });
 $("#news-close").onclick = () => setLayout("conversation");
 $("#btn-news").onclick = () => { setLayout("news"); link.send("ui.news", {}); };

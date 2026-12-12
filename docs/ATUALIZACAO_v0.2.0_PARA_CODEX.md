@@ -84,3 +84,9 @@ GitHub; por isso, para atualizar agora: baixar o ZIP do repositório (ou o pacot
 rodar `ATUALIZAR.bat` dessa pasta — o `choose_source` instala a v0.2.0 (mais nova). Para publicar a release:
 `python scripts/build_package.py <fora-do-repo>\SEXTA-FEIRA.zip` e criar a release `v0.2.0` com esse asset e o
 texto de `docs/RELEASE_NOTES.md`.
+
+## 10. Painel de notícias com busca por assunto
+Campo "Buscar notícias sobre…" no cabeçalho do painel (`#news-search`) envia "notícias sobre X". O `news_search`
+publica `ui.layout news` + `news.done` com `topic`, e o painel mostra os cartões do assunto (filtros limpos,
+legenda "N notícias sobre X"); "Atualizar" volta ao resultado geral (o `last_result` do agregador não é trocado).
+Verificado com Playwright: tema/núcleo persistem entre duas execuções em portas diferentes, sem erros de console.
