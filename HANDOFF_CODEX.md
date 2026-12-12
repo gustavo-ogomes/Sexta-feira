@@ -48,12 +48,12 @@ Ver tabela completa em `docs/05_TESTES_E_LIMITACOES.md` (✅ testado aqui / 🟡
 ## 7. Incompleto / não validado
 - Nada foi executado em Windows real: janela pywebview, bandeja, atalho, SAPI, Win32 (abrir/fechar apps, mídia),
   microfone, Vosk/Whisper, Spotify e feeds reais estão implementados mas **não validados**.
-- Gemini e Groq: o protocolo foi testado com servidores locais que simulam as APIs.
+- Gemini: protocolo e validação de credenciais testados com um servidor local simulado.
 - Barge-in implementado como opção (`[activation] barge_in = true`), desligado por padrão: sem cancelamento de eco, o
   alto-falante pode atrapalhar; validar com fone de ouvido. Fala sintetizada frase a frase; botão/atalho Parar interrompe na hora.
 - Previsão do tempo (Open-Meteo) e lembretes testados só com dados locais/sem rede externa.
 - Sem empacotamento (PyInstaller) e sem instalador.
-- Cérebro/aprendizado (`docs/CEREBRO.md`): testado com provedor roteirizado e web falsa; falta sessão real com Gemini ou Groq +
+- Cérebro/aprendizado (`docs/CEREBRO.md`): testado com provedor roteirizado e web falsa; falta sessão real com Gemini +
   internet e a abertura de `data/cerebro` no Obsidian. Kokoro validado em Linux (RTF ≈0,36); validar no Windows.
 - Kokoro depende de phonemizer/espeak-ng (GPL-3.0) — avaliar se a distribuição futura exige alternativa.
 
@@ -79,7 +79,7 @@ checklist abaixo, corrigindo o que falhar (prioridade: janela/bandeja → microf
 7. Notícias: "me conte as notícias" → briefing narrado (centro + laterais); clicar numa lateral relê; Esc encerra.
    Conferir sons de interface e notificações; se a janela ficar lenta, ativar "Efeitos leves" e anotar o modelo da GPU.
 8. Voz: `python scripts/voice_check.py` e registrar RTF/latência em `docs/VOZ.md`.
-9. Cérebro: "estude sobre organização de estudos" (Gemini ou Groq + internet) → habilidade em `data/cerebro/Habilidades`, aviso
+9. Cérebro: "estude sobre organização de estudos" (Gemini + internet) → habilidade em `data/cerebro/Habilidades`, aviso
    falado e mapa neural; aba Habilidades: aprovar/desativar; abrir `data/cerebro` no Obsidian.
 10. Medir CPU em standby e com a UI aberta; registrar em `docs/05`.
 

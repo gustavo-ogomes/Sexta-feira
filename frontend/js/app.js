@@ -329,8 +329,8 @@ link.on("status", (d) => {
   $("#set-speech").checked = d.settings.speech; $("#set-barge").checked = d.settings.barge_in;
   renderVoiceOpts(d.voice_opts);
   const k = d.keys || {};
-  $("#key-gemini-st").textContent = k.GEMINI_API_KEY ? "✓ configurada" : "não configurada";
-  $("#key-groq-st").textContent = k.GROQ_API_KEY ? "✓ configurada" : "—";
+  $("#key-gemini-st").textContent = d.gemini_key_rejected ? "chave rejeitada pelo Google" :
+    (k.GEMINI_API_KEY ? "configurada" : "não configurada");
   const dot = (ok) => `<i class="dot ${ok ? "ok" : "off"}"></i>`;
   const row = (k, v, ok) => `<div class="srow">${ok === undefined ? "" : dot(ok)}<b>${esc(k)}</b><span>${esc(v)}</span></div>`;
   const v = d.voice;
@@ -543,7 +543,7 @@ function renderSkills() {
         ${s.status !== "desativada" ? `<button class="btn" data-st="desativada">desativar</button>` : ""}
         <button class="btn" data-map="1">ver no mapa</button>
       </div>
-    </li>`).join("") : `<li class="sk-empty">${skillsCache.length ? "Nenhuma habilidade com esse filtro." : "Ainda não aprendi nenhuma habilidade. Deixe o PC ligado à noite (com Gemini ou Groq configurado) ou peça: “estude sobre …”."}</li>`;
+    </li>`).join("") : `<li class="sk-empty">${skillsCache.length ? "Nenhuma habilidade com esse filtro." : "Ainda não aprendi nenhuma habilidade. Deixe o PC ligado à noite (com Gemini configurado) ou peça: “estude sobre …”."}</li>`;
   if (focus) $(`#sk-list li[data-id="${CSS.escape(focus)}"]`)?.scrollIntoView({ block: "center" });
 }
 $("#sk-list").addEventListener("click", (e) => {

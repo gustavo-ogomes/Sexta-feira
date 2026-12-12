@@ -1,4 +1,4 @@
-"""Cliente de chat do Gemini e do Groq pelo protocolo compatível com a API da OpenAI."""
+"""Cliente de chat do Gemini pelo protocolo compatível com a API da OpenAI."""
 from __future__ import annotations
 
 import json
@@ -23,25 +23,70 @@ def _to_openai(messages: list[Message]) -> list[Message]:
     return out
 
 
-CLOUD_PRESETS = {
-    "gemini": ("Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "GEMINI_API_KEY"),
-    "groq": ("Groq", "https://api.groq.com/openai/v1", "GROQ_API_KEY"),
-}
+GEMINI_KEY = "GEMINI_API_KEY"
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
+KEY_REJECTED = "O Google rejeitou a chave do Gemini. Crie uma nova no Google AI Studio e salve em Sistema."
 
 
-class CloudProvider(LLMProvider):
-    """Cérebro na nuvem gratuito (Gemini/Groq). Se um modelo não existir ou estourar a cota, tenta o próximo."""
+class GeminiAuthError(ProviderError):
+    pass
 
-    def __init__(self, name: str, cfg: CloudLLMCfg, timeout: float = 90) -> None:
-        label, default_url, key_env = CLOUD_PRESETS[name]
-        self.name, self.key_env, self.timeout = name, key_env, timeout
-        self.base_url = cfg.base_url or default_url
-        self.models = [m for m in cfg.models if m] or ["default"]
+
+async def response_error(response: aiohttp.ClientResponse) -> ProviderError:
+    status = response.status
+    if status in (401, 403):
+        return GeminiAuthError(KEY_REJECTED, status)
+    if status == 400:
+        detail = (await response.text()).lower()
+        if any(marker in detail for marker in ("invalid auth key", "api_key_invalid", "api key not valid",
+                                                "access_token_type_unsupported", "invalid authorization header")):
+            return GeminiAuthError(KEY_REJECTED, status)
+        if "model" in detail:
+            return ProviderError("O Gemini não aceitou o modelo selecionado.", status=404)
+    if status == 429:
+        return ProviderError("O Gemini atingiu o limite de requisições ou de cota.", status)
+    return ProviderError(f"O Gemini respondeu com erro HTTP {status}.", status)
+
+
+class GeminiProvider(LLMProvider):
+    name = "gemini"
+
+    def __init__(self, cfg: CloudLLMCfg, timeout: float = 90) -> None:
+        self.timeout = timeout
+        self.base_url = (cfg.base_url or GEMINI_URL).rstrip("/")
+        self.models = [m for m in cfg.models if m] or ["gemini-4-hydrogen"]
         self._idx = 0
-        self.label = f"{label} · {self.models[0]}"
+        self._rejected_key = ""
+        self.label = f"Gemini · {self.models[0]}"
+
+    @property
+    def key_rejected(self) -> bool:
+        return bool(self._rejected_key and self._rejected_key == secret(GEMINI_KEY))
 
     async def available(self) -> bool:
-        return bool(secret(self.key_env))
+        return bool(secret(GEMINI_KEY)) and not self.key_rejected
+
+    async def verify_key(self, key: str) -> None:
+        """Consulta o catálogo oficial, sem enviar uma conversa ou gerar uma resposta."""
+        try:
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as session:
+                async with session.get(f"{self.base_url}/models", headers={"Authorization": f"Bearer {key}"},
+                                       allow_redirects=False) as response:
+                    if response.status != 200:
+                        raise await response_error(response)
+        except (aiohttp.ClientError, TimeoutError):
+            raise ProviderError("Não foi possível verificar a chave do Gemini. Tente novamente.") from None
+        if key == self._rejected_key:
+            self._rejected_key = ""
+
+    async def check_configured_key(self) -> None:
+        key = secret(GEMINI_KEY)
+        if key:
+            try:
+                await self.verify_key(key)
+            except GeminiAuthError:
+                self._rejected_key = key
+                raise
 
     async def chat(self, messages: list[Message], tools: list[dict], *, temperature: float = 0.4,
                    on_delta: DeltaCallback = None) -> LLMResponse:
@@ -51,23 +96,23 @@ class CloudProvider(LLMProvider):
             i = (self._idx + k) % n
             try:
                 resp = await self._chat(self.base_url, self.models[i], messages, tools, temperature, on_delta)
+            except GeminiAuthError:
+                raise
             except ProviderError as e:
                 last = e
-                if getattr(e, "status", None) in (400, 401, 403) and "model" not in str(e).lower():
-                    raise                                   # chave inválida/pedido ruim: outro modelo não resolve
-                if getattr(e, "status", None) is None:
-                    raise                                   # sem rede: passa ao próximo provedor
+                if e.status not in (404, 429, 500, 502, 503, 504):
+                    raise
                 continue
             if i != self._idx:
                 self._idx = i
-                self.label = f"{CLOUD_PRESETS[self.name][0]} · {self.models[i]}"
+                self.label = f"Gemini · {self.models[i]}"
             return resp
         raise last or ProviderError("Nenhum modelo disponível.")
 
     async def _chat(self, base_url: str, model: str, messages: list[Message], tools: list[dict],
                     temperature: float, on_delta: DeltaCallback) -> LLMResponse:
         headers = {"Content-Type": "application/json"}
-        key = secret(self.key_env)
+        key = secret(GEMINI_KEY)
         if key:
             headers["Authorization"] = f"Bearer {key}"
         body: dict = {"model": model, "messages": _to_openai(messages), "temperature": temperature}
@@ -77,14 +122,15 @@ class CloudProvider(LLMProvider):
         try:
             async with aiohttp.ClientSession() as s:
                 async with s.post(base_url.rstrip("/") + "/chat/completions", json=body, headers=headers,
-                                  timeout=aiohttp.ClientTimeout(total=self.timeout)) as r:
-                    if r.status == 429:
-                        raise ProviderError("Limite de requisições da API atingido (camada gratuita?).", status=429)
+                                  timeout=aiohttp.ClientTimeout(total=self.timeout), allow_redirects=False) as r:
                     if r.status != 200:
-                        raise ProviderError(f"API respondeu {r.status}: {(await r.text())[:200]}", status=r.status)
+                        error = await response_error(r)
+                        if isinstance(error, GeminiAuthError):
+                            self._rejected_key = key
+                        raise error
                     data = await r.json()
-        except (aiohttp.ClientError, TimeoutError) as e:
-            raise ProviderError(f"Falha de comunicação com a API: {e}") from e
+        except (aiohttp.ClientError, TimeoutError, ValueError):
+            raise ProviderError("Falha de comunicação com a API do Gemini.") from None
         msg = (data.get("choices") or [{}])[0].get("message") or {}
         calls = [ToolCall(tc["function"]["name"], parse_args(tc["function"].get("arguments")), tc.get("id") or "")
                  for tc in msg.get("tool_calls") or [] if tc.get("function")]

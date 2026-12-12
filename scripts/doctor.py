@@ -98,12 +98,11 @@ def main() -> int:
         if s.tts.provider == "elevenlabs" or s.tts.elevenlabs_enabled:
             check("ElevenLabs", WARN, "habilitado — consome créditos da sua conta", "Desligue em [tts] se não quiser custos.")
 
-        from sexta.brain.providers.openai_compat import CLOUD_PRESETS
+        from sexta.brain.providers.openai_compat import GEMINI_KEY
 
-        for label, _, key_name in CLOUD_PRESETS.values():
-            configured = bool(secret(key_name))
-            check(label, OK if configured else WARN, "chave configurada" if configured else "chave ausente",
-                  "" if configured else "Configure a chave no painel Sistema.")
+        configured = bool(secret(GEMINI_KEY))
+        check("Gemini", OK if configured else WARN, "chave presente" if configured else "chave ausente",
+              "Confirme a chave no painel Sistema." if configured else "Configure a chave no painel Sistema.")
 
         # Cérebro (Obsidian) e estudo autônomo
         brain = s.path(s.obsidian.brain_path)
@@ -118,7 +117,7 @@ def main() -> int:
         check("Estudo autônomo", OK if lc.enabled else WARN,
               f"{'ligado' if lc.enabled else 'desligado'} · janela {lc.window_start}–{lc.window_end} · ocioso {lc.idle_minutes} min"
               f" · manter acordado: {'sim' if lc.keep_awake else 'não'}",
-              "Requer Gemini ou Groq configurado, internet e o PC ligado na janela (ver docs/CEREBRO.md).")
+              "Requer Gemini configurado, internet e o PC ligado na janela (ver docs/CEREBRO.md).")
 
         roots = [r for r in s.security.allowed_roots if Path(r).expanduser().exists()]
         check("Pastas permitidas", OK if roots else WARN, f"{len(roots)} de {len(s.security.allowed_roots)} existem",

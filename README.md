@@ -27,7 +27,7 @@ narrados pela voz) e gerar capturas dele, rode `python scripts/news_live_test.py
 - **Voz em português do Brasil** — Francisca ou Antônio com Edge TTS, normalização de números e datas e
   interrupção por voz, Esc ou botão de parar. Há opções locais no Windows e no Kokoro.
 - **IA intercambiável** — **Gemini na nuvem**
-  → Groq (reserva) → modo offline por regras. Ferramentas com argumentos validados; a IA nunca tem acesso a terminal.
+  com modo offline por regras quando a IA estiver indisponível. Ferramentas com argumentos validados; a IA nunca tem acesso a terminal.
 - **Cérebro em Obsidian** — cofre próprio `data/cerebro` + seu cofre (somente leitura). À noite, com o PC ocioso,
   ela pesquisa, sintetiza e grava **habilidades** validadas; de manhã conta o que aprendeu e mostra o mapa neural.
 - **Notícias narradas** — RSS de fontes confiáveis, deduplicação, data de publicação × data do fato; no modo
@@ -44,9 +44,9 @@ narrados pela voz) e gerar capturas dele, rode `python scripts/news_live_test.py
 2. Clique com o botão direito no ZIP e selecione **Extrair tudo**. Abra a pasta extraída e execute **`INSTALAR.bat`**.
    Na primeira instalação, mantenha a conexão com a internet para baixar as dependências e os modelos de voz.
    O instalador usa o Python 3.11–3.13 ou instala o Python para o seu usuário quando necessário.
-3. Para testar conversa livre, crie sua própria chave do [Gemini no Google AI Studio](https://aistudio.google.com/apikey)
-   ou do [Groq no GroqCloud](https://console.groq.com/keys). Cole a chave durante a instalação ou em
-   **Sistema → Chave Gemini / Chave Groq**. Com as duas chaves, a prioridade padrão é Gemini e depois Groq.
+3. Para testar conversa livre, crie sua própria chave no [Google AI Studio](https://aistudio.google.com/apikey).
+   Abra **Sistema → Chave Gemini**, cole a chave e clique em **salvar**. A Sexta confirma a aceitação da chave
+   pelo Google antes de salvá-la. Se o Google rejeitar a chave anterior, crie outra e repita esse passo.
 4. Abra **SEXTA-FEIRA** pelo Menu Iniciar ou pressione **Ctrl + Alt + Espaço**. Para testar a ativação por voz,
    diga **“Sexta-feira, hora de trabalhar”**. Nas ativações seguintes, basta **“Sexta-feira”**.
 5. Digite **“Que horas são?”** para testar um comando básico. Com uma chave configurada, peça
@@ -57,8 +57,10 @@ com uma conta comum do Windows. Para desinstalar, use **Desinstalar SEXTA-FEIRA*
 
 ### Como atualizar
 
-Baixe o ZIP mais recente, extraia em uma pasta separada e execute **`ATUALIZAR.bat`** nessa pasta.
-A atualização mantém a memória, as configurações, as chaves de API e os atalhos.
+A partir da v0.1.1, o **`ATUALIZAR.bat`** da pasta instalada usa o pacote local, quando disponível,
+ou baixa a última versão do GitHub. Para atualizar de uma versão anterior, baixe o ZIP mais recente,
+extraia em uma pasta separada e execute **`ATUALIZAR.bat`** nessa pasta.
+A atualização preserva a memória, as configurações, a chave do Gemini e os atalhos.
 
 ### Versão local para desenvolvimento
 

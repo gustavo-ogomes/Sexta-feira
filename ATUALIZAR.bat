@@ -1,7 +1,7 @@
 @echo off
 REM ============================================================================
-REM  Atualizador da SEXTA-FEIRA - usa Pacotes\SEXTA-FEIRA.zip na pasta do projeto.
-REM  Fecha a Sexta, carrega a versao do pacote local e reinicia em segundo plano.
+REM  Atualizador da SEXTA-FEIRA - usa o pacote local em D:, quando disponivel.
+REM  Na pasta instalada, sem pacote local, baixa a versao oficial mais recente no GitHub.
 REM  Mantem memoria, conversas, chaves de API, configuracoes e atalhos.
 REM ============================================================================
 call "%~dp0INSTALAR.bat" --update %*

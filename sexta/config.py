@@ -93,15 +93,13 @@ class CloudLLMCfg(_M):
 
 
 class LLMCfg(_M):
-    chain: list[str] = Field(default_factory=lambda: ["gemini", "groq", "offline"])
+    chain: list[str] = Field(default_factory=lambda: ["gemini", "offline"])
     temperature: float = 0.4
     max_steps: int = 6
     timeout_seconds: float = 90
     early_speech: bool = True      # fala a 1ª frase enquanto o resto da resposta ainda é gerado
     gemini: CloudLLMCfg = Field(default_factory=lambda: CloudLLMCfg(models=[
-        "gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"]))
-    groq: CloudLLMCfg = Field(default_factory=lambda: CloudLLMCfg(models=[
-        "openai/gpt-oss-120b", "llama-3.3-70b-versatile", "openai/gpt-oss-20b"]))
+        "gemini-4-hydrogen", "gemini-3.8-flash", "gemini-flash-lite-latest"]))
 
 
 class MemoryCfg(_M):

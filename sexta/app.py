@@ -14,9 +14,9 @@ from urllib.parse import urlparse
 
 from . import __version__
 from .brain.agent import Agent
-from .brain.providers.base import LLMProvider
+from .brain.providers.base import LLMProvider, ProviderError
 from .brain.providers.offline import OfflineProvider
-from .brain.providers.openai_compat import CloudProvider
+from .brain.providers.openai_compat import GEMINI_KEY, GeminiAuthError, GeminiProvider
 from .config import Settings, overrides_path, save_overrides, secret
 from .core.events import EventBus
 from .core.logging_setup import setup_logging
@@ -62,20 +62,19 @@ class Options:
 def build_providers(settings: Settings) -> list[LLMProvider]:
     llm = settings.llm
     factories = {
-        "gemini": lambda: CloudProvider("gemini", llm.gemini, llm.timeout_seconds),
-        "groq": lambda: CloudProvider("groq", llm.groq, llm.timeout_seconds),
+        "gemini": lambda: GeminiProvider(llm.gemini, llm.timeout_seconds),
         "offline": OfflineProvider,
     }
     chain = [name for name in dict.fromkeys(llm.chain) if name in factories]
     # Configurações antigas com somente provedores removidos passam a usar os provedores atuais.
     if chain in ([], ["offline"]) and any(name not in factories for name in llm.chain):
-        chain = ["gemini", "groq", "offline"]
+        chain = ["gemini", "offline"]
     if "offline" not in chain:
         chain.append("offline")
     return [factories[name]() for name in chain]
 
 
-API_KEYS = ("GEMINI_API_KEY", "GROQ_API_KEY")       # únicas chaves que a interface pode gravar
+API_KEYS = (GEMINI_KEY,)
 _KEY_RE = re.compile(r"^[A-Za-z0-9_\-.]{8,200}$")
 
 
@@ -166,7 +165,7 @@ class SextaApp:
             self._tasks.append(asyncio.create_task(self._prefetch()))
         if self.options.telemetry:
             self._tasks.append(asyncio.create_task(self._telemetry()))
-        self._tasks.append(asyncio.create_task(self.agent.pick_provider()))
+        self._tasks.append(asyncio.create_task(self._check_gemini_on_start()))
         if self.options.voice:
             self._tasks.append(asyncio.create_task(
                 self.speaker.prewarm(self.persona.common_phrases(datetime.datetime.now()))))
@@ -315,6 +314,23 @@ class SextaApp:
             except Exception:  # noqa: BLE001
                 log.debug("telemetria falhou", exc_info=True)
 
+    def _gemini(self) -> GeminiProvider:
+        for provider in self.agent.providers:
+            if isinstance(provider, GeminiProvider):
+                return provider
+        return GeminiProvider(self.settings.llm.gemini, self.settings.llm.timeout_seconds)
+
+    async def _check_gemini_on_start(self) -> None:
+        for provider in self.agent.providers:
+            if isinstance(provider, GeminiProvider):
+                try:
+                    await provider.check_configured_key()
+                except GeminiAuthError as error:
+                    await self.bus.publish("brain.error", {"provider": "gemini", "error": str(error)})
+                except ProviderError as error:
+                    log.info("%s", error)
+        await self.agent.pick_provider()
+
     # ------------------------------------------------------------------- UI
     async def on_connect(self, ws) -> None:
         p = self.agent.active
@@ -431,13 +447,18 @@ class SextaApp:
             await self.server.send(ws, "status", await self.status())
         elif topic == "ui.apikey":
             name = str(data.get("name", ""))
+            value = str(data.get("value", "")).strip()
             try:
-                await asyncio.to_thread(write_env_key, self.settings.root / ".env", name, str(data.get("value", "")))
+                if name != GEMINI_KEY or (value and not _KEY_RE.fullmatch(value)):
+                    raise ValueError("Informe uma chave do Google AI Studio no campo Gemini.")
+                if value:
+                    await self._gemini().verify_key(value)
+                await asyncio.to_thread(write_env_key, self.settings.root / ".env", name, value)
                 await self.agent.pick_provider()
-                text = f"Chave salva. Cérebro ativo: {self.agent.active.label if self.agent.active else '—'}."
+                text = "Chave do Gemini verificada e salva." if value else "Chave do Gemini removida."
                 await self.bus.publish("assistant.message", {"kind": "info", "text": text})
-            except (ValueError, OSError) as e:
-                await self.bus.publish("assistant.message", {"kind": "error", "text": f"Chave não salva: {e}."})
+            except (ValueError, OSError, ProviderError) as e:
+                await self.bus.publish("assistant.message", {"kind": "error", "text": str(e)})
             await self.server.send(ws, "status", await self.status())
         elif topic == "ui.voice":
             await self.set_voice(data.get("voice"), data.get("preset"), bool(data.get("persist", True)))
@@ -519,6 +540,7 @@ class SextaApp:
             "settings": {"barge_in": self.settings.activation.barge_in, "speech": not self.speaker.muted},
             "voice_opts": self.voice_options(),
             "keys": {k: bool(secret(k)) for k in API_KEYS},
+            "gemini_key_rejected": self._gemini().key_rejected,
             "spotify": {"configured": sp.configured, "authorized": sp.authorized},
             "news": {"items": len(news.last_result), "last_fetch": news.last_fetch},
             "reminders": len(self.services["reminders"].all()),

@@ -310,7 +310,7 @@ def test_logo_icon_sizes(tmp_path):
 
 # ----------------------------------------------------------------------------------------------- cérebro na nuvem
 async def test_cloud_provider_falls_back_to_next_model(monkeypatch):
-    from sexta.brain.providers.openai_compat import CloudProvider
+    from sexta.brain.providers.openai_compat import GeminiProvider
     from sexta.config import CloudLLMCfg
 
     seen = []
@@ -332,7 +332,7 @@ async def test_cloud_provider_falls_back_to_next_model(monkeypatch):
     port = site._server.sockets[0].getsockname()[1]
     try:
         cfg = CloudLLMCfg(base_url=f"http://127.0.0.1:{port}/v1", models=["inexistente", "bom"])
-        p = CloudProvider("gemini", cfg)
+        p = GeminiProvider(cfg)
         monkeypatch.delenv("GEMINI_API_KEY", raising=False)
         assert not await p.available()
         monkeypatch.setenv("GEMINI_API_KEY", "chave-teste-123")
@@ -352,13 +352,13 @@ def test_default_brain_chain_is_cloud_first():
 
     s = load_settings()
     names = [p.name for p in build_providers(s)]
-    assert names == ["gemini", "groq", "offline"]
+    assert names == ["gemini", "offline"]
     assert "gemini" not in s.tts.fallback
 
 
 @pytest.mark.parametrize(("chain", "expected"), [
-    ('["ollama", "openai_compat", "offline"]', ["gemini", "groq", "offline"]),
-    ('["ollama", "groq", "openai_compat"]', ["groq", "offline"]),
+    ('["ollama", "openai_compat", "offline"]', ["gemini", "offline"]),
+    ('["ollama", "groq", "openai_compat"]', ["gemini", "offline"]),
     ('["offline"]', ["offline"]),
 ])
 def test_old_brain_configuration_still_loads(tmp_path, chain, expected):
@@ -386,7 +386,7 @@ def test_write_env_key_only_allowed(tmp_path, monkeypatch):
     with pytest.raises(ValueError):
         write_env_key(env, "SPOTIFY_CLIENT_ID", "zzzzzzzzzz")
     with pytest.raises(ValueError):
-        write_env_key(env, "GROQ_API_KEY", "abc\nX=1")
+        write_env_key(env, "GEMINI_API_KEY", "abc\nX=1")
     write_env_key(env, "GEMINI_API_KEY", "")
     assert env.read_text(encoding="utf-8") == "SPOTIFY_CLIENT_ID=abc\n" and "GEMINI_API_KEY" not in os.environ
 
@@ -402,3 +402,32 @@ async def test_status_reports_keys_without_values(settings, monkeypatch):
         assert "segredo-nao-mostrar" not in json.dumps(st, default=str)
     finally:
         await app.shutdown()
+
+
+
+@pytest.mark.parametrize("corrupted", [False, True])
+def test_github_package_digest(tmp_path, monkeypatch, corrupted):
+    import hashlib
+    from io import BytesIO
+
+    from scripts import installer
+
+    package = b"release contents"
+    digest = hashlib.sha256(package).hexdigest()
+    metadata = {"tag_name": "v0.1.1", "assets": [
+        {"name": installer.PACKAGE_NAME, "digest": f"sha256:{digest}", "size": len(package)},
+    ]}
+    def fake_open(request, timeout):
+        if not isinstance(request, str):
+            return BytesIO(json.dumps(metadata).encode())
+        assert request.endswith("/v0.1.1/SEXTA-FEIRA.zip")
+        return BytesIO(b"x" + package[1:] if corrupted else package)
+
+    monkeypatch.setattr(installer.urllib.request, "urlopen", fake_open)
+    destination = tmp_path / installer.PACKAGE_NAME
+    if corrupted:
+        with pytest.raises(ValueError, match="integridade"):
+            installer.download_latest_package(destination)
+    else:
+        installer.download_latest_package(destination)
+        assert destination.read_bytes() == package

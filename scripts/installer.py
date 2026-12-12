@@ -7,7 +7,7 @@ O que faz, nesta ordem (mostrando cada etapa):
      config\\user.toml durante atualizações.
   2. Cria o ambiente Python (.venv) e instala as dependências.
   3. Baixa os modelos de voz: Vosk (palavra de ativação) e Whisper small (reconhecimento de fala).
-  4. Cérebro de IA: permite configurar Gemini e Groq.
+  4. Cérebro de IA: permite configurar Gemini.
   5. Cria atalhos: Menu Iniciar, Inicialização do Windows (abre oculta, em segundo plano) e, se quiser, Área de Trabalho.
   6. Inicia a Sexta em segundo plano. Diga "Sexta-feira, hora de trabalhar" para abrir o painel.
 
@@ -18,8 +18,10 @@ Opções: --yes (aceita os padrões sem perguntar) · --dir PASTA · --package Z
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -34,6 +36,7 @@ APP = "SEXTA-FEIRA"
 MARKER = ".sexta-install"
 LOCAL_HOME = Path("D:/Sexta-Feira")
 PACKAGE_NAME = "SEXTA-FEIRA.zip"
+GITHUB_REPO = "gustavo-ogomes/Sexta-feira"
 PACKAGE_REQUIRED = {
     "INSTALAR.bat", "ATUALIZAR.bat", "run_sexta.pyw", "requirements.txt", "config/default.toml",
     "scripts/installer.py", "sexta/app.py", "frontend/index.html",
@@ -136,7 +139,37 @@ def unpack_package(package: Path, target: Path) -> None:
 
 
 # ------------------------------------------------------------------------------------------------ 1. cópia
-def copy_app(src: Path, dst: Path, *, package: Path | None = None) -> tuple[int, list[str]]:
+def download_latest_package(destination: Path) -> None:
+    """Busca o ZIP oficial, conferindo tamanho e SHA-256 antes de extrair."""
+    metadata_url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+    request = urllib.request.Request(metadata_url, headers={"Accept": "application/vnd.github+json",
+                                                            "User-Agent": "Sexta-Feira-Atualizador"})
+    with urllib.request.urlopen(request, timeout=20) as response:
+        release = json.load(response)
+    tag = release.get("tag_name", "")
+    if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", tag):
+        raise ValueError("A versão publicada tem um identificador inválido.")
+    asset = next((item for item in release.get("assets", []) if item.get("name") == PACKAGE_NAME), {})
+    expected = asset.get("digest") or ""
+    size = asset.get("size")
+    if not re.fullmatch(r"sha256:[a-f0-9]{64}", expected) or not isinstance(size, int) or size <= 0:
+        raise ValueError("O GitHub não forneceu os dados de integridade do ZIP.")
+    url = f"https://github.com/{GITHUB_REPO}/releases/download/{tag}/{PACKAGE_NAME}"
+    checksum = hashlib.sha256()
+    written = 0
+    with urllib.request.urlopen(url, timeout=30) as download, destination.open("wb") as output:
+        while chunk := download.read(256 * 1024):
+            written += len(chunk)
+            if written > size:
+                raise ValueError("O download excedeu o tamanho anunciado.")
+            checksum.update(chunk)
+            output.write(chunk)
+    if written != size or f"sha256:{checksum.hexdigest()}" != expected:
+        raise ValueError("O ZIP baixado não passou na verificação de integridade.")
+    print(f"  Versão baixada do GitHub: {tag}")
+
+
+def copy_app(src: Path, dst: Path, *, package: Path | str | None = None) -> tuple[int, list[str]]:
     """Copia o programa sem apagar nada no destino; arquivos do usuário só se ainda não existirem.
     Retorna (arquivos copiados, arquivos do usuário preservados)."""
     count, kept = 0, []
@@ -154,7 +187,7 @@ def copy_app(src: Path, dst: Path, *, package: Path | None = None) -> tuple[int,
             d.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(s, d)
     (dst / MARKER).write_text(json.dumps({"installed_at": time.strftime("%Y-%m-%d %H:%M"),
-                                         "source": str(package.resolve() if package else src)}),
+                                         "source": str(package if isinstance(package, str) else (package.resolve() if package else src))}),
                               encoding="utf-8")
     return count, kept
 
@@ -238,20 +271,26 @@ def main(argv: list[str] | None = None) -> int:
     local_package = target.parent / "Pacotes" / PACKAGE_NAME
     using_local_layout = SRC == (target.parent / "Codigo") or (SRC == target and (SRC / MARKER).is_file())
     package = a.package or (local_package if using_local_layout and local_package.is_file() else None)
-    if package is None:
+    from_github = package is None and a.update and SRC == target and (target / MARKER).is_file()
+    if package is None and not from_github:
         return install(a, target, SRC)
     try:
         with TemporaryDirectory(prefix="sexta-pacote-") as staging:
-            source = Path(staging)
+            source = Path(staging) / "codigo"
+            source.mkdir()
+            if from_github:
+                package = Path(staging) / PACKAGE_NAME
+                download_latest_package(package)
+            else:
+                print(f"  Pacote local: {package}")
             unpack_package(package, source)
-            print(f"  Pacote local: {package}")
-            return install(a, target, source, package)
+            return install(a, target, source, f"https://github.com/{GITHUB_REPO}/releases/latest" if from_github else package)
     except (OSError, zipfile.BadZipFile, ValueError) as error:
-        print(f"  Falha ao usar o pacote local: {error}")
+        print(f"  Falha ao preparar o pacote: {error}")
         return 1
 
 
-def install(a: argparse.Namespace, target: Path, source: Path, package: Path | None = None) -> int:
+def install(a: argparse.Namespace, target: Path, source: Path, package: Path | str | None = None) -> int:
     global ASSUME_YES
     total = 6
     print("=" * 60)
@@ -291,7 +330,7 @@ def install(a: argparse.Namespace, target: Path, source: Path, package: Path | N
     title(3, total, "Modelos de voz (ativação e reconhecimento de fala)")
     run([str(py), str(target / "scripts" / "download_models.py"), "vosk", "whisper"], cwd=str(target))
 
-    title(4, total, "Cérebro de IA (Gemini e Groq)")
+    title(4, total, "Cérebro de IA (Gemini)")
     user_toml = target / "config" / "user.toml"
     if not a.update and not toml_has_key(user_toml.read_text(encoding="utf-8") if user_toml.exists() else "",
                                          "assistant", "city"):
@@ -301,22 +340,12 @@ def install(a: argparse.Namespace, target: Path, source: Path, package: Path | N
 
     if not (a.update or ASSUME_YES):
         env = target / ".env"
-        for name, env_key, portal in (
-            ("Gemini", "GEMINI_API_KEY", "https://aistudio.google.com/apikey"),
-            ("Groq", "GROQ_API_KEY", "https://console.groq.com/keys"),
-        ):
-            env_txt = env.read_text(encoding="utf-8") if env.exists() else ""
-            entries = [ln.partition("=") for ln in env_txt.splitlines()]
-            if any(k.strip() == env_key and value.strip() for k, sep, value in entries if sep):
-                continue
-            print(f"\n  Crie a chave do {name} em {portal}")
-            key = ask_text(f"Cole a chave do {name} (Enter para configurar depois em Sistema):")
-            if key and key.isascii() and 8 <= len(key) <= 200 and all(c.isalnum() or c in "_-." for c in key):
-                lines = [ln for ln in env_txt.splitlines() if ln.partition("=")[0].strip() != env_key]
-                env.write_text("\n".join(lines + [f"{env_key}={key}"]) + "\n", encoding="utf-8")
-                print("  Chave gravada em .env (só neste PC).")
-            elif key:
-                print("  Formato de chave inválido. Cole depois em Sistema.")
+        env_txt = env.read_text(encoding="utf-8") if env.exists() else ""
+        has_key = any(k.strip() == "GEMINI_API_KEY" and value.strip() for k, _, value in
+                      (ln.partition("=") for ln in env_txt.splitlines()))
+        if not has_key:
+            print("\n  Crie uma chave em https://aistudio.google.com/apikey")
+            print("  Abra Sistema na Sexta e cole a chave para validar e salvar neste PC.")
 
     title(5, total, "Atalhos (Menu Iniciar, iniciar com o Windows)")
     args = [str(py), "-m", "sexta.shell.autostart", "install"]

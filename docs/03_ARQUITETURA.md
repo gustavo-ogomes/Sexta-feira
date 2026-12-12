@@ -15,7 +15,7 @@ um WebSocket em `127.0.0.1` protegido por token aleatório gerado a cada execuç
 │                                                                  │           │           │
 │ voice/  microfone ─► wake word ─► VAD ─► STT ────────────────────┤      Persona          │
 │ tts/    Speaker ◄─ normalizador pt-BR ◄─ provedor (Kokoro/WinRT/SAPI) ◄─ efeitos         │
-│ brain/  Agent ─► LLMProvider (Gemini │ Groq │ offline)                                  │
+│ brain/  Agent ─► LLMProvider (Gemini │ offline)                                         │
 │         ├─► habilidades relevantes (SkillStore) entram no prompt                          │
 │         └─► ToolRegistry ─► PermissionManager ─► tools/* ─► auditoria                     │
 │ brain/  Vault (índice FTS5 + grafo) · SkillStore (notas) · Learner (estudo noturno)       │
@@ -34,7 +34,7 @@ sexta/
   config.py              modelos pydantic + TOML (default/user/ui_overrides) + .env
   core/                  events.py (pub/sub) · state.py (estados) · orchestrator.py (ativação, turnos, briefing,
                          anúncio de habilidades, interrupção) · persona.py (falas) · logging_setup.py
-  brain/                 agent.py (laço de tool calling) · prompts.py · providers/ (openai_compat para Gemini/Groq,
+  brain/                 agent.py (laço de tool calling) · prompts.py · providers/ (openai_compat para Gemini,
                          offline, scripted) · vault.py (índice/grafo do Obsidian) · skills.py (habilidades) ·
                          learner.py (estudo autônomo)
   tools/                 base.py · registry.py · system.py · apps.py · files.py · web.py · productivity.py ·
