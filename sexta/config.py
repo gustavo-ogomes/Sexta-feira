@@ -87,35 +87,17 @@ class TTSCfg(_M):
     fx: FXCfg = Field(default_factory=FXCfg)
 
 
-class OllamaCfg(_M):
-    base_url: str = "http://127.0.0.1:11434"
-    model: str = "qwen3.5:4b"
-    keep_alive: str = "30m"
-    # Se o modelo acima não estiver instalado, usa o primeiro desta lista que estiver:
-    candidates: list[str] = Field(default_factory=lambda: ["qwen3.5:9b", "qwen3.5:4b", "qwen3:8b", "qwen3:4b",
-                                                           "qwen3:14b", "llama3.1:8b"])
-    autostart: bool = True          # inicia o servidor do Ollama (oculto) se estiver instalado e parado
-    warmup: bool = True             # pré-carrega o modelo na inicialização
-
-
-class OpenAICompatCfg(_M):
-    base_url: str = ""
-    model: str = ""
-
-
 class CloudLLMCfg(_M):
     base_url: str = ""              # vazio = endpoint oficial do provedor
     models: list[str] = Field(default_factory=list)
 
 
 class LLMCfg(_M):
-    chain: list[str] = Field(default_factory=lambda: ["gemini", "groq", "ollama", "openai_compat", "offline"])
+    chain: list[str] = Field(default_factory=lambda: ["gemini", "groq", "offline"])
     temperature: float = 0.4
     max_steps: int = 6
     timeout_seconds: float = 90
     early_speech: bool = True      # fala a 1ª frase enquanto o resto da resposta ainda é gerado
-    ollama: OllamaCfg = Field(default_factory=OllamaCfg)
-    openai_compat: OpenAICompatCfg = Field(default_factory=OpenAICompatCfg)
     gemini: CloudLLMCfg = Field(default_factory=lambda: CloudLLMCfg(models=[
         "gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"]))
     groq: CloudLLMCfg = Field(default_factory=lambda: CloudLLMCfg(models=[

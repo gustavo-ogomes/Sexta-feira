@@ -6,10 +6,8 @@ com a correção sugerida para cada item.
 from __future__ import annotations
 
 import importlib
-import json
 import platform
 import sys
-import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -46,7 +44,7 @@ def main() -> int:
           "Execute scripts\\install_windows.bat (ou pip install -r requirements.txt)." if missing else "")
 
     try:
-        from sexta.config import load_settings
+        from sexta.config import load_settings, secret
         s = load_settings(ROOT)
         check("Configuração", OK, "config/default.toml" + (" + user.toml" if (ROOT / "config/user.toml").exists() else ""))
     except Exception as e:  # noqa: BLE001
@@ -100,19 +98,12 @@ def main() -> int:
         if s.tts.provider == "elevenlabs" or s.tts.elevenlabs_enabled:
             check("ElevenLabs", WARN, "habilitado — consome créditos da sua conta", "Desligue em [tts] se não quiser custos.")
 
-        # IA
-        url = s.llm.ollama.base_url.rstrip("/") + "/api/tags"
-        try:
-            with urllib.request.urlopen(url, timeout=3) as r:  # noqa: S310 — endereço local configurado
-                models = [m["name"] for m in json.load(r).get("models", [])]
-            from sexta.brain.providers.ollama import OllamaProvider
-            want = s.llm.ollama.model
-            use = OllamaProvider.pick_model(want, set(models), s.llm.ollama.candidates)
-            check("Ollama", OK if use else WARN, f"usando {use}" if use else "nenhum modelo instalado",
-                  "" if use else f"ollama pull {want}")
-        except Exception:  # noqa: BLE001
-            check("Ollama", WARN, f"não respondeu em {s.llm.ollama.base_url}",
-                  "Instale em ollama.com e rode: ollama pull " + s.llm.ollama.model + " (sem IA local: modo limitado).")
+        from sexta.brain.providers.openai_compat import CLOUD_PRESETS
+
+        for label, _, key_name in CLOUD_PRESETS.values():
+            configured = bool(secret(key_name))
+            check(label, OK if configured else WARN, "chave configurada" if configured else "chave ausente",
+                  "" if configured else "Configure a chave no painel Sistema.")
 
         # Cérebro (Obsidian) e estudo autônomo
         brain = s.path(s.obsidian.brain_path)
@@ -127,7 +118,7 @@ def main() -> int:
         check("Estudo autônomo", OK if lc.enabled else WARN,
               f"{'ligado' if lc.enabled else 'desligado'} · janela {lc.window_start}–{lc.window_end} · ocioso {lc.idle_minutes} min"
               f" · manter acordado: {'sim' if lc.keep_awake else 'não'}",
-              "Requer Ollama ativo, internet e o PC ligado sem suspender na janela (ver docs/CEREBRO.md).")
+              "Requer Gemini ou Groq configurado, internet e o PC ligado na janela (ver docs/CEREBRO.md).")
 
         roots = [r for r in s.security.allowed_roots if Path(r).expanduser().exists()]
         check("Pastas permitidas", OK if roots else WARN, f"{len(roots)} de {len(s.security.allowed_roots)} existem",

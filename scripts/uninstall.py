@@ -2,7 +2,7 @@
 
 Remove os atalhos dela e os arquivos do programa. Pergunta à parte se a memória/conversas/configurações (data\\,
 config\\user.toml, .env) devem ser apagadas — o padrão é MANTER. Só age numa pasta criada pelo instalador
-(arquivo .sexta-install), nunca em outra. Não desinstala o Ollama (isso é feito em Configurações → Aplicativos).
+(arquivo .sexta-install), nunca em outra.
 """
 from __future__ import annotations
 
@@ -75,7 +75,6 @@ def main() -> int:
         subprocess.Popen(["cmd", "/c", str(bat)], creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                          close_fds=True)
     print("\n  SEXTA-FEIRA removida." + (f" Sua memória e configurações ficaram em: {ROOT}" if keep else ""))
-    print("  O Ollama continua instalado; para removê-lo: Configurações do Windows → Aplicativos → Ollama.")
     return 0
 
 

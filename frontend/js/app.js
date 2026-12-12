@@ -543,7 +543,7 @@ function renderSkills() {
         ${s.status !== "desativada" ? `<button class="btn" data-st="desativada">desativar</button>` : ""}
         <button class="btn" data-map="1">ver no mapa</button>
       </div>
-    </li>`).join("") : `<li class="sk-empty">${skillsCache.length ? "Nenhuma habilidade com esse filtro." : "Ainda não aprendi nenhuma habilidade. Deixe o PC ligado à noite (com o Ollama) ou peça: “estude sobre …”."}</li>`;
+    </li>`).join("") : `<li class="sk-empty">${skillsCache.length ? "Nenhuma habilidade com esse filtro." : "Ainda não aprendi nenhuma habilidade. Deixe o PC ligado à noite (com Gemini ou Groq configurado) ou peça: “estude sobre …”."}</li>`;
   if (focus) $(`#sk-list li[data-id="${CSS.escape(focus)}"]`)?.scrollIntoView({ block: "center" });
 }
 $("#sk-list").addEventListener("click", (e) => {

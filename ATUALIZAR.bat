@@ -1,8 +1,7 @@
 @echo off
 REM ============================================================================
-REM  Atualizador da SEXTA-FEIRA - duplo clique NA PASTA DA VERSAO NOVA (ZIP extraido).
-REM  Rapido e sem perguntas: fecha a Sexta, copia a versao nova por cima da instalada,
-REM  atualiza as dependencias e reinicia em segundo plano.
-REM  Mantem memoria, conversas, configuracoes, atalhos e o modelo de IA.
+REM  Atualizador da SEXTA-FEIRA - usa Pacotes\SEXTA-FEIRA.zip na pasta do projeto.
+REM  Fecha a Sexta, carrega a versao do pacote local e reinicia em segundo plano.
+REM  Mantem memoria, conversas, chaves de API, configuracoes e atalhos.
 REM ============================================================================
 call "%~dp0INSTALAR.bat" --update %*

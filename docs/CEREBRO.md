@@ -23,7 +23,7 @@
 - Temas: primeiro as **lacunas** (pedidos que ela respondeu com "não sei/não consegui"), depois `interests`;
   esgotados, aprofunda as habilidades mais antigas (nova versão, mais fontes).
 - Requisitos: PC ligado e **sem suspender** (Configurações → Energia → Suspensão: Nunca, durante a janela), internet e
-  um modelo real (Ollama). Sem IA real (roteador offline) o estudo é adiado.
+  uma chave do Gemini ou do Groq configurada. O estudo envia as fontes públicas ao provedor de IA selecionado.
 - Conteúdo da web é tratado como não confiável (delimitado no prompt; a resposta é só JSON validado).
 - Quando você chama a Sexta depois disso, ela diz o que aprendeu e abre o **mapa neural** com as novas em dourado.
   Se você estiver presente quando um estudo pedido terminar ("estude sobre X"), ela avisa na hora.

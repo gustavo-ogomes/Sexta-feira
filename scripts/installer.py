@@ -3,22 +3,21 @@
 Chamado pelo INSTALAR.bat (que encontra ou instala o Python). Usa só a biblioteca padrão.
 
 O que faz, nesta ordem (mostrando cada etapa):
-  1. Copia o programa para %LOCALAPPDATA%\\Programs\\SEXTA-FEIRA (numa atualização, PRESERVA data\\, .env e
-     config\\user.toml — memória, conversas e configurações continuam).
+  1. Lê o pacote local ou a pasta do código e copia o programa, preservando data\\, .env e
+     config\\user.toml durante atualizações.
   2. Cria o ambiente Python (.venv) e instala as dependências.
   3. Baixa os modelos de voz: Vosk (palavra de ativação) e Whisper small (reconhecimento de fala).
-  4. Cérebro de IA local: instala o Ollama oficial (com sua confirmação) e baixa um modelo Qwen adequado à RAM.
+  4. Cérebro de IA: permite configurar Gemini e Groq.
   5. Cria atalhos: Menu Iniciar, Inicialização do Windows (abre oculta, em segundo plano) e, se quiser, Área de Trabalho.
   6. Inicia a Sexta em segundo plano. Diga "Sexta-feira, hora de trabalhar" para abrir o painel.
 
 Nada fora destas pastas é alterado: sem Registro, sem políticas de segurança, sem antivírus, sem admin.
-Opções: --yes (aceita os padrões sem perguntar) · --dir PASTA · --no-ollama · --no-start · --desktop
-         --update (ATUALIZAR.bat: rápida, sem perguntas; mantém memória, configurações, atalhos e modelo)
+Opções: --yes (aceita os padrões sem perguntar) · --dir PASTA · --package ZIP · --no-start · --desktop
+         --update (ATUALIZAR.bat: rápida, sem perguntas; mantém memória, configurações e atalhos)
 """
 from __future__ import annotations
 
 import argparse
-import ctypes
 import json
 import os
 import shutil
@@ -26,21 +25,23 @@ import subprocess
 import sys
 import time
 import urllib.request
-from pathlib import Path
+import zipfile
+from pathlib import Path, PureWindowsPath
+from tempfile import TemporaryDirectory
 
 SRC = Path(__file__).resolve().parent.parent
 APP = "SEXTA-FEIRA"
 MARKER = ".sexta-install"
-OLLAMA_URL = "https://ollama.com/download/OllamaSetup.exe"
+LOCAL_HOME = Path("D:/Sexta-Feira")
+PACKAGE_NAME = "SEXTA-FEIRA.zip"
+PACKAGE_REQUIRED = {
+    "INSTALAR.bat", "ATUALIZAR.bat", "run_sexta.pyw", "requirements.txt", "config/default.toml",
+    "scripts/installer.py", "sexta/app.py", "frontend/index.html",
+}
 # Itens que NÃO são copiados (dados locais, ambientes, cache, arquivos de desenvolvimento).
 SKIP_DIRS = {".git", ".venv", "venv", "data", "__pycache__", "dist", "build", ".pytest_cache", ".ruff_cache",
              ".idea", ".vscode", "node_modules"}
-SKIP_FILES = {".env", "Thumbs.db", ".DS_Store"}
 USER_FILES = (Path(".env"), Path("config") / "user.toml")    # copiados só se ainda não existirem no destino
-# Modelos (Ollama) em ordem de preferência por faixa de RAM; o primeiro que baixar com sucesso é usado.
-MODELS_BIG = ["qwen3.5:9b", "qwen3:8b", "qwen3.5:4b", "qwen3:4b"]
-MODELS_SMALL = ["qwen3.5:4b", "qwen3:4b", "qwen3:1.7b"]
-CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 DETACHED = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
 
 ASSUME_YES = False
@@ -77,52 +78,74 @@ def run(cmd: list[str], **kw) -> int:
 
 
 def default_target() -> Path:
+    if (SRC / MARKER).is_file():
+        return SRC
+    if LOCAL_HOME.is_dir():
+        return LOCAL_HOME / "Aplicativo"
     base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
     return Path(base) / "Programs" / APP
 
 
-def total_ram_gb() -> float:
-    if sys.platform == "win32":
-        class MEMORYSTATUSEX(ctypes.Structure):
-            _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
-                        ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
-                        ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
-                        ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
-                        ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
-        st = MEMORYSTATUSEX()
-        st.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
-        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)):  # type: ignore[attr-defined]
-            return st.ullTotalPhys / 1024 ** 3
-        return 8.0
-    try:
-        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 1024 ** 3
-    except (ValueError, OSError, AttributeError):
-        return 8.0
+def app_file(path: Path) -> bool:
+    dirs = {part.lower() for part in path.parts[:-1]}
+    file = path.name.lower()
+    return not (
+        dirs.intersection(SKIP_DIRS)
+        or file in {".env", "thumbs.db", ".ds_store", MARKER}
+        or (file.startswith(".env.") and file != ".env.example")
+        or file.endswith((".pyc", ".pyo"))
+        or path.as_posix().lower() == "config/user.toml"
+    )
 
 
-def model_candidates(ram_gb: float) -> list[str]:
-    return MODELS_BIG if ram_gb >= 15 else MODELS_SMALL
+def app_files(src: Path):
+    for root, dirs, files in os.walk(src):
+        directory = Path(root)
+        dirs[:] = sorted(d for d in dirs if d.lower() not in SKIP_DIRS and not (directory / d).is_symlink())
+        for name in sorted(files):
+            file = directory / name
+            relative = file.relative_to(src)
+            if app_file(relative) and not file.is_symlink():
+                yield relative
+
+
+def unpack_package(package: Path, target: Path) -> None:
+    """Valida as entradas e lê a versão inteira antes de alterar a instalação."""
+    with zipfile.ZipFile(package) as archive:
+        names = set()
+        files = []
+        for item in archive.infolist():
+            name = item.filename.rstrip("/") if item.is_dir() else item.filename
+            parts = name.split("/")
+            if any(not part or part in (".", "..") or part.endswith((" ", ".")) or
+                   any(ord(c) < 32 or c in '\\:*?"<>|' for c in part) or
+                   PureWindowsPath(part).is_reserved() for part in parts):
+                raise ValueError(f"Caminho inválido no pacote: {name}")
+            if item.is_dir():
+                continue
+            relative = Path(*parts)
+            key = name.lower()
+            if key in names or not app_file(relative):
+                raise ValueError(f"Entrada inesperada no pacote: {name}")
+            names.add(key)
+            files.append(item)
+        if not {name.lower() for name in PACKAGE_REQUIRED}.issubset(names):
+            raise ValueError("O ZIP não contém todos os arquivos necessários da Sexta-Feira.")
+        # A extração lê todo o ZIP e o zipfile valida os CRCs de cada arquivo.
+        archive.extractall(target, files)
 
 
 # ------------------------------------------------------------------------------------------------ 1. cópia
-def copy_app(src: Path, dst: Path) -> tuple[int, list[str]]:
+def copy_app(src: Path, dst: Path, *, package: Path | None = None) -> tuple[int, list[str]]:
     """Copia o programa sem apagar nada no destino; arquivos do usuário só se ainda não existirem.
     Retorna (arquivos copiados, arquivos do usuário preservados)."""
     count, kept = 0, []
     dst.mkdir(parents=True, exist_ok=True)
-    for root, dirs, files in os.walk(src):
-        rel = Path(root).relative_to(src)
-        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
-        for f in files:
-            r = rel / f
-            if f in SKIP_FILES or f.endswith((".pyc", ".pyo")):
-                continue
-            if r in USER_FILES:
-                continue
-            out = dst / r
-            out.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(Path(root) / f, out)
-            count += 1
+    for relative in app_files(src):
+        out = dst / relative
+        out.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src / relative, out)
+        count += 1
     for r in USER_FILES:
         s, d = src / r, dst / r
         if d.exists():
@@ -130,7 +153,8 @@ def copy_app(src: Path, dst: Path) -> tuple[int, list[str]]:
         elif s.is_file():
             d.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(s, d)
-    (dst / MARKER).write_text(json.dumps({"installed_at": time.strftime("%Y-%m-%d %H:%M"), "source": str(src)}),
+    (dst / MARKER).write_text(json.dumps({"installed_at": time.strftime("%Y-%m-%d %H:%M"),
+                                         "source": str(package.resolve() if package else src)}),
                               encoding="utf-8")
     return count, kept
 
@@ -168,96 +192,6 @@ def toml_set_if_missing(path: Path, section: str, key: str, value: str) -> bool:
     return True
 
 
-# ------------------------------------------------------------------------------------------------ 4. ollama
-def ollama_exe() -> Path | None:
-    p = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Ollama" / "ollama.exe"
-    if p.is_file():
-        return p
-    found = shutil.which("ollama")
-    return Path(found) if found else None
-
-
-def ollama_up(timeout: float = 1.5) -> bool:
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    try:
-        with opener.open("http://127.0.0.1:11434/api/tags", timeout=timeout) as r:
-            return r.status == 200
-    except OSError:
-        return False
-
-
-def download(url: str, dest: Path) -> None:
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dest.with_suffix(dest.suffix + ".part")
-
-    def hook(blocks: int, bs: int, total: int) -> None:
-        if total > 0:
-            pct = min(100, blocks * bs * 100 // total)
-            print(f"\r  baixando… {pct:3d}%  ({total / 1e6:.0f} MB)", end="", flush=True)
-
-    urllib.request.urlretrieve(url, tmp, hook)  # noqa: S310 — URL oficial fixa (https)
-    print()
-    os.replace(tmp, dest)
-
-
-def installed_models() -> set[str]:
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    try:
-        with opener.open("http://127.0.0.1:11434/api/tags", timeout=3) as r:
-            return {m.get("name", "") for m in json.loads(r.read()).get("models", [])}
-    except (OSError, ValueError):
-        return set()
-
-
-def setup_ollama(target: Path, want: bool) -> str | None:
-    exe = ollama_exe()
-    if exe is None:
-        if not want:
-            print("  Ollama não instalado (pulado). A Sexta funciona no modo básico até você instalá-lo.")
-            return None
-        print("  O Ollama é o programa gratuito que roda o modelo de IA no seu PC (privado, sem nuvem).")
-        if not ask("Baixar e instalar o Ollama oficial (ollama.com, ~1 GB, só para o seu usuário)?"):
-            print("  Pulado. Depois você pode rodar o INSTALAR.bat de novo.")
-            return None
-        setup = Path(os.environ.get("TEMP", str(target))) / "OllamaSetup.exe"
-        download(OLLAMA_URL, setup)
-        print("  Instalando o Ollama (pode levar 1–2 minutos)…")
-        run([str(setup), "/VERYSILENT", "/NORESTART", "/SUPPRESSMSGBOXES"])
-        try:
-            setup.unlink()
-        except OSError:
-            pass
-        exe = ollama_exe()
-        if exe is None:
-            print("  ⚠ O Ollama não foi encontrado após a instalação. Instale manualmente em https://ollama.com")
-            return None
-    print(f"  Ollama: {exe}")
-    if not ollama_up():
-        subprocess.Popen([str(exe), "serve"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,  # noqa: S603
-                         stderr=subprocess.DEVNULL, creationflags=CREATE_NO_WINDOW | DETACHED)
-        for _ in range(40):
-            if ollama_up():
-                break
-            time.sleep(0.5)
-    ram = total_ram_gb()
-    free = shutil.disk_usage(target).free / 1024 ** 3
-    print(f"  Memória RAM: {ram:.0f} GB · espaço livre: {free:.0f} GB")
-    if free < 8:
-        print("  ⚠ Pouco espaço em disco: o modelo precisa de 3 a 7 GB.")
-    have = installed_models()
-    for model in model_candidates(ram):
-        if model in have:
-            print(f"  Modelo {model} já instalado: nada a baixar.")
-            return model
-    for model in model_candidates(ram):
-        print(f"  Baixando o modelo {model} (vários GB; só na primeira vez)…")
-        if run([str(exe), "pull", model]) == 0:
-            return model
-        print(f"  Não foi possível baixar {model}; tentando o próximo.")
-    print("  ⚠ Nenhum modelo baixado. Depois rode:  ollama pull qwen3:4b")
-    return None
-
-
 # ------------------------------------------------------------------------------------------------ principal
 def stop_running(target: Path) -> None:
     """Se a Sexta estiver aberta, pede para fechar (libera os arquivos para a atualização)."""
@@ -291,7 +225,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Instalador da SEXTA-FEIRA")
     ap.add_argument("--yes", action="store_true")
     ap.add_argument("--dir", type=Path, default=None)
-    ap.add_argument("--no-ollama", action="store_true")
+    ap.add_argument("--package", type=Path, help="ZIP local da versão a instalar")
     ap.add_argument("--no-start", action="store_true")
     ap.add_argument("--desktop", action="store_true")
     ap.add_argument("--update", action="store_true", help="atualização rápida: sem perguntas, mantém tudo como está")
@@ -301,6 +235,24 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Python {sys.version.split()[0]} não suportado: use 3.11, 3.12 ou 3.13.")
         return 1
     target = (a.dir or default_target()).resolve()
+    local_package = target.parent / "Pacotes" / PACKAGE_NAME
+    using_local_layout = SRC == (target.parent / "Codigo") or (SRC == target and (SRC / MARKER).is_file())
+    package = a.package or (local_package if using_local_layout and local_package.is_file() else None)
+    if package is None:
+        return install(a, target, SRC)
+    try:
+        with TemporaryDirectory(prefix="sexta-pacote-") as staging:
+            source = Path(staging)
+            unpack_package(package, source)
+            print(f"  Pacote local: {package}")
+            return install(a, target, source, package)
+    except (OSError, zipfile.BadZipFile, ValueError) as error:
+        print(f"  Falha ao usar o pacote local: {error}")
+        return 1
+
+
+def install(a: argparse.Namespace, target: Path, source: Path, package: Path | None = None) -> int:
+    global ASSUME_YES
     total = 6
     print("=" * 60)
     print(f"  Instalador da {APP}")
@@ -312,16 +264,16 @@ def main(argv: list[str] | None = None) -> int:
         print("  A SEXTA-FEIRA ainda não está instalada neste computador: fazendo a instalação completa.")
         a.update = False
         ASSUME_YES = a.yes
-    if a.update and SRC == target:
-        print("  Rode o ATUALIZAR.bat da pasta da versão NOVA (o ZIP extraído), não da pasta instalada.")
+    if a.update and source == target:
+        print(f"  Coloque o ZIP da nova versão em {target.parent / 'Pacotes' / PACKAGE_NAME}.")
         return 1
 
     title(1, total, "Copiando o programa" + (" (atualização: memória e configurações preservadas)" if update else ""))
     stop_running(target)
-    if SRC == target:
+    if source == target:
         print("  Executando a partir da própria pasta instalada: nada a copiar.")
     else:
-        n, kept = copy_app(SRC, target)
+        n, kept = copy_app(source, target, package=package)
         print(f"  {n} arquivos copiados." + (f" Preservados: {', '.join(kept)}." if kept else ""))
 
     title(2, total, "Ambiente Python e dependências (alguns minutos na primeira vez)")
@@ -339,32 +291,32 @@ def main(argv: list[str] | None = None) -> int:
     title(3, total, "Modelos de voz (ativação e reconhecimento de fala)")
     run([str(py), str(target / "scripts" / "download_models.py"), "vosk", "whisper"], cwd=str(target))
 
-    title(4, total, "Cérebro de IA (Gemini grátis na nuvem; Ollama local opcional)")
-    model = setup_ollama(target, not a.no_ollama and not (a.update and ollama_exe() is None))
+    title(4, total, "Cérebro de IA (Gemini e Groq)")
     user_toml = target / "config" / "user.toml"
-    if model:
-        if toml_set_if_missing(user_toml, "llm.ollama", "model", model):
-            print(f"  Modelo configurado: {model}")
-        else:
-            print("  Seu config/user.toml já define um modelo: mantido.")
     if not a.update and not toml_has_key(user_toml.read_text(encoding="utf-8") if user_toml.exists() else "",
                                          "assistant", "city"):
         city = ask_text("Sua cidade, para a previsão do tempo (Enter para pular):")
         if city:
             toml_set_if_missing(user_toml, "assistant", "city", city[:60])
 
-    env = target / ".env"
-    env_txt = env.read_text(encoding="utf-8") if env.exists() else ""
-    if not a.update and not any(ln.split("=", 1)[0].strip() == "GEMINI_API_KEY" and ln.split("=", 1)[1].strip()
-                                for ln in env_txt.splitlines() if "=" in ln):
-        print("\n  Cérebro na nuvem GRÁTIS (recomendado): crie a chave em https://aistudio.google.com/apikey")
-        key = ask_text("Cole a chave do Gemini (Enter para pular; dá para colar depois em ⚙ Sistema):")
-        if key and all(c.isalnum() or c in "_-." for c in key) and 8 <= len(key) <= 200:
-            lines = [ln for ln in env_txt.splitlines() if ln.split("=", 1)[0].strip() != "GEMINI_API_KEY"]
-            env.write_text("\n".join(lines + [f"GEMINI_API_KEY={key}"]) + "\n", encoding="utf-8")
-            print("  Chave gravada em .env (só neste PC).")
-        elif key:
-            print("  Formato de chave inválido — pulei. Cole depois em ⚙ Sistema.")
+    if not (a.update or ASSUME_YES):
+        env = target / ".env"
+        for name, env_key, portal in (
+            ("Gemini", "GEMINI_API_KEY", "https://aistudio.google.com/apikey"),
+            ("Groq", "GROQ_API_KEY", "https://console.groq.com/keys"),
+        ):
+            env_txt = env.read_text(encoding="utf-8") if env.exists() else ""
+            entries = [ln.partition("=") for ln in env_txt.splitlines()]
+            if any(k.strip() == env_key and value.strip() for k, sep, value in entries if sep):
+                continue
+            print(f"\n  Crie a chave do {name} em {portal}")
+            key = ask_text(f"Cole a chave do {name} (Enter para configurar depois em Sistema):")
+            if key and key.isascii() and 8 <= len(key) <= 200 and all(c.isalnum() or c in "_-." for c in key):
+                lines = [ln for ln in env_txt.splitlines() if ln.partition("=")[0].strip() != env_key]
+                env.write_text("\n".join(lines + [f"{env_key}={key}"]) + "\n", encoding="utf-8")
+                print("  Chave gravada em .env (só neste PC).")
+            elif key:
+                print("  Formato de chave inválido. Cole depois em Sistema.")
 
     title(5, total, "Atalhos (Menu Iniciar, iniciar com o Windows)")
     args = [str(py), "-m", "sexta.shell.autostart", "install"]

@@ -1,8 +1,8 @@
 # SEXTA-FEIRA — assistente pessoal inteligente para Windows
 
-Assistente de desktop com interface holográfica, ativação por voz, IA local intercambiável, memória persistente,
+Assistente de desktop com interface holográfica, ativação por voz, IA na nuvem intercambiável, memória persistente,
 um **cérebro em Obsidian que aprende habilidades sozinho**, notícias narradas, pesquisa na web, automação segura do
-Windows, Spotify, lembretes e previsão do tempo. 100 % tecnologias gratuitas; nada depende de serviço pago.
+Windows, Spotify, lembretes e previsão do tempo.
 
 Nome interno: **SEXTA-FEIRA** (proposta de nome definitivo: **ASTÉRIA**, ver `docs/04_IDENTIDADE_E_DESIGN.md`).
 
@@ -24,11 +24,10 @@ narrados pela voz) e gerar capturas dele, rode `python scripts/news_live_test.py
 - **Feita para você** — perfil adaptativo; o padrão acompanha finanças, bolsa, tecnologia e IA. Cotações reais
   (B3, EUA, câmbio, cripto, Selic e IPCA do Banco Central) e um radar sempre ligado que avisa com foto, fonte e horário.
 
-- **Voz natural e local** — Kokoro-82M (voz `pf_dora`) gera a fala a partir do texto que a IA produz, sem frases
-  gravadas; normalizador pt-BR (números, horas, R$, siglas), fala trecho a trecho com a 1ª oração em ~1 s,
-  interrupção imediata ("pare", Esc, ■). Reservas automáticas: vozes do Windows (WinRT/SAPI).
-- **IA intercambiável** — **Gemini na nuvem (grátis, chave em https://aistudio.google.com/apikey — cole em ⚙ Sistema)**
-  → Groq (reserva grátis) → Ollama local → qualquer API compatível com OpenAI → modo offline por regras. Ferramentas com argumentos validados; a IA nunca tem acesso a terminal.
+- **Voz em português do Brasil** — Francisca ou Antônio com Edge TTS, normalização de números e datas e
+  interrupção por voz, Esc ou botão de parar. Há opções locais no Windows e no Kokoro.
+- **IA intercambiável** — **Gemini na nuvem**
+  → Groq (reserva) → modo offline por regras. Ferramentas com argumentos validados; a IA nunca tem acesso a terminal.
 - **Cérebro em Obsidian** — cofre próprio `data/cerebro` + seu cofre (somente leitura). À noite, com o PC ocioso,
   ela pesquisa, sintetiza e grava **habilidades** validadas; de manhã conta o que aprendeu e mostra o mapa neural.
 - **Notícias narradas** — RSS de fontes confiáveis, deduplicação, data de publicação × data do fato; no modo
@@ -38,31 +37,37 @@ narrados pela voz) e gerar capturas dele, rode `python scripts/news_live_test.py
 - **Interface** — núcleo holográfico 3D com 9 estados, painéis de vidro, telemetria real (CPU/RAM/discos com
   histórico), notificações flutuantes, temas ciano/âmbar/carmesim, modo compacto, modo de efeitos leves.
 
-## Instalação (Windows 10/11) — 1 clique
+## Instalação no Windows 10/11
 
-1. Baixe o ZIP do projeto e extraia em qualquer pasta.
-2. Dê **duplo clique em `INSTALAR.bat`**. Ele:
-   - encontra o Python 3.11–3.13 (ignorando o atalho falso da Microsoft Store) ou baixa o oficial do python.org e
-     instala só para o seu usuário;
-   - copia a Sexta para `%LOCALAPPDATA%\Programs\SEXTA-FEIRA` (numa atualização, **mantém** memória e configurações);
-   - instala as dependências e os modelos de voz (Vosk para a ativação, Whisper para entender a fala);
-   - instala o **Ollama** (cérebro de IA local e gratuito) — pergunta antes — e baixa um modelo Qwen adequado à RAM;
-   - cria os atalhos (Menu Iniciar e Inicialização do Windows) e inicia a Sexta **em segundo plano**.
-3. Pronto: nada aparece na tela. Diga **"Sexta-feira, hora de trabalhar"** e o painel abre com a animação de
-   despertar. Depois, basta "Sexta-feira". Também: **Ctrl+Alt+Espaço**, ícone na bandeja ou Menu Iniciar.
+1. Baixe [SEXTA-FEIRA.zip](https://github.com/gustavo-ogomes/Sexta-feira/releases/latest/download/SEXTA-FEIRA.zip)
+   na [página de versões](https://github.com/gustavo-ogomes/Sexta-feira/releases/latest).
+2. Clique com o botão direito no ZIP e selecione **Extrair tudo**. Abra a pasta extraída e execute **`INSTALAR.bat`**.
+   Na primeira instalação, mantenha a conexão com a internet para baixar as dependências e os modelos de voz.
+   O instalador usa o Python 3.11–3.13 ou instala o Python para o seu usuário quando necessário.
+3. Para testar conversa livre, crie sua própria chave do [Gemini no Google AI Studio](https://aistudio.google.com/apikey)
+   ou do [Groq no GroqCloud](https://console.groq.com/keys). Cole a chave durante a instalação ou em
+   **Sistema → Chave Gemini / Chave Groq**. Com as duas chaves, a prioridade padrão é Gemini e depois Groq.
+4. Abra **SEXTA-FEIRA** pelo Menu Iniciar ou pressione **Ctrl + Alt + Espaço**. Para testar a ativação por voz,
+   diga **“Sexta-feira, hora de trabalhar”**. Nas ativações seguintes, basta **“Sexta-feira”**.
+5. Digite **“Que horas são?”** para testar um comando básico. Com uma chave configurada, peça
+   **“Explique em duas frases como funciona um arco-íris.”** para testar conversa livre.
 
-Sem administrador, sem alterar Registro, antivírus ou políticas de segurança. Para remover: Menu Iniciar →
-**Desinstalar SEXTA-FEIRA** (pergunta se a memória deve ser mantida; o padrão é manter).
+O aplicativo inicia em segundo plano. O instalador costuma usar `%LOCALAPPDATA%\Programs\SEXTA-FEIRA` e funciona
+com uma conta comum do Windows. Para desinstalar, use **Desinstalar SEXTA-FEIRA** no Menu Iniciar.
 
-**Atualizar:** extraia o ZIP da versão nova e dê duplo clique em **`ATUALIZAR.bat`** (sem perguntas; mantém
-memória, configurações, atalhos e o modelo de IA).
+### Como atualizar
 
-Instalação manual (desenvolvimento): `py -3.11 -m venv .venv`, `.venv\Scripts\python -m pip install -r requirements.txt`,
-`.venv\Scripts\python scripts\download_models.py vosk whisper` e `.venv\Scripts\python -m sexta`.
+Baixe o ZIP mais recente, extraia em uma pasta separada e execute **`ATUALIZAR.bat`** nessa pasta.
+A atualização mantém a memória, as configurações, as chaves de API e os atalhos.
 
-**Voz:** neural online gratuita (Francisca ou Antônio, vozes pt-BR da leitura em voz alta do Edge) com o timbre
-**"IA acolhedora"** — presença, calor e um brilho digital sutil, sem som metálico. Troque voz e timbre em
-Sistema → Ajustes; sem internet ela cai para a voz do Windows/Kokoro.
+### Versão local para desenvolvimento
+
+Se você mantém o projeto em `D:\Sexta-Feira`, os atalhos de instalação e atualização da pasta principal usam
+`Pacotes\SEXTA-FEIRA.zip`. Para recriar esse pacote a partir de `Codigo`, execute
+`python scripts\build_package.py` na pasta do código.
+
+Para executar a partir do código, crie um ambiente com `py -3.11 -m venv .venv`, instale as dependências com
+`.venv\Scripts\python -m pip install -r requirements.txt` e inicie com `.venv\Scripts\python -m sexta`.
 
 ## Comandos de exemplo
 
@@ -87,12 +92,12 @@ Sistema → Ajustes; sem internet ela cai para a voz do Windows/Kokoro.
 | `python -m sexta --standby` | Inicia oculto na bandeja, aguardando a palavra de ativação |
 | `python -m sexta --compact` | Janela compacta sempre visível |
 | `python -m sexta --browser --no-voice` | Interface no navegador (desenvolvimento em qualquer SO) |
-| `python scripts/doctor.py` | Diagnóstico de dependências, microfone, modelos, voz e Ollama |
+| `python scripts/doctor.py` | Diagnóstico de dependências, microfone, voz e chaves de IA |
 | `python scripts/voice_check.py` | Bancada de voz: RTF, latência, níveis e WAVs de um corpus pt-BR |
 | `python scripts/create_shortcut.py [--desktop]` | Atalho com ícone no Menu Iniciar (e na Área de Trabalho) |
 | `python scripts/check_feeds.py` | Verifica os feeds de notícias |
 | `python scripts/download_models.py vosk kokoro [whisper piper]` | Baixa modelos locais |
-| `python -m pytest` | Testes automatizados (99) |
+| `python -m pytest` | Testes automatizados |
 
 ## Configuração
 

@@ -1,4 +1,4 @@
-"""Voz neural (Edge) + timbre de IA, retomada após interrupção, instância única, Ollama automático e instalador."""
+"""Voz neural (Edge) + timbre de IA, retomada após interrupção, instância única e instalador."""
 import asyncio
 import io
 import json
@@ -9,8 +9,7 @@ import pytest
 from aiohttp import web
 
 from sexta.app import Options, SextaApp
-from sexta.brain.providers.ollama import OllamaProvider
-from sexta.config import FXCfg, OllamaCfg, load_settings, save_overrides
+from sexta.config import FXCfg, load_settings, save_overrides
 from sexta.tts.fx import PRESETS, apply_fx, resolve
 
 
@@ -138,47 +137,6 @@ async def test_continue_resumes_interrupted_speech(settings):
         await app.shutdown()
 
 
-# ----------------------------------------------------------------------------------------------- Ollama
-def test_ollama_picks_installed_model():
-    pick = OllamaProvider.pick_model
-    cands = ["qwen3.5:9b", "qwen3.5:4b", "qwen3:8b", "qwen3:4b"]
-    assert pick("qwen3.5:4b", {"qwen3.5:4b"}, cands) == "qwen3.5:4b"
-    assert pick("qwen3.5:4b", {"qwen3:8b", "nomic-embed-text:latest"}, cands) == "qwen3:8b"
-    assert pick("llama3.2", {"llama3.2:latest"}, cands) == "llama3.2:latest"
-    assert pick("qwen3.5:4b", {"mistral:7b", "nomic-embed-text:latest"}, cands) == "mistral:7b"
-    assert pick("qwen3.5:4b", set(), cands) is None
-
-
-async def test_ollama_falls_back_to_installed_model():
-    seen = {}
-
-    async def tags(request):
-        return web.json_response({"models": [{"name": "qwen3:4b"}]})
-
-    async def chat(request):
-        seen.update(await request.json())
-        resp = web.StreamResponse()
-        await resp.prepare(request)
-        await resp.write(json.dumps({"message": {"content": "ok"}, "done": True}).encode() + b"\n")
-        return resp
-
-    app = web.Application()
-    app.router.add_get("/api/tags", tags)
-    app.router.add_post("/api/chat", chat)
-    runner = web.AppRunner(app)
-    await runner.setup()
-    site = web.TCPSite(runner, "127.0.0.1", 0)
-    await site.start()
-    port = site._server.sockets[0].getsockname()[1]
-    try:
-        p = OllamaProvider(OllamaCfg(base_url=f"http://127.0.0.1:{port}", model="qwen3.5:4b", autostart=False))
-        assert await p.available() and p.model == "qwen3:4b" and "qwen3:4b" in p.label
-        r = await p.chat([{"role": "user", "content": "oi"}], [])
-        assert r.text == "ok" and seen["model"] == "qwen3:4b"
-    finally:
-        await runner.cleanup()
-
-
 # ----------------------------------------------------------------------------------------------- instância única
 async def test_single_instance_control(settings, tmp_path):
     from sexta.shell import instance
@@ -239,24 +197,21 @@ def test_installer_copy_preserves_user_data(tmp_path):
     assert (dst / installer.MARKER).exists()
 
 
-def test_installer_toml_and_models(tmp_path):
+def test_installer_preserves_existing_toml_setting(tmp_path):
+    import tomllib
+
     from scripts import installer
 
     f = tmp_path / "user.toml"
-    assert installer.toml_set_if_missing(f, "llm.ollama", "model", "qwen3.5:4b")
-    assert not installer.toml_set_if_missing(f, "llm.ollama", "model", "outro")
     assert installer.toml_set_if_missing(f, "assistant", "city", 'São "Paulo"')
-    import tomllib
-    data = tomllib.loads(f.read_text(encoding="utf-8"))
-    assert data["llm"]["ollama"]["model"] == "qwen3.5:4b" and data["assistant"]["city"] == 'São "Paulo"'
+    assert not installer.toml_set_if_missing(f, "assistant", "city", "Recife")
+    assert load_settings(user_file=f).assistant.city == 'São "Paulo"'
+
     f2 = tmp_path / "u2.toml"
-    f2.write_text("[assistant]\nname = \"ASTÉRIA\"\n")
+    f2.write_text("[assistant]\nname = \"ASTÉRIA\"\n", encoding="utf-8")
     installer.toml_set_if_missing(f2, "assistant", "city", "Recife")
     d2 = tomllib.loads(f2.read_text(encoding="utf-8"))
     assert d2["assistant"] == {"name": "ASTÉRIA", "city": "Recife"}
-    s = load_settings(user_file=f)
-    assert s.llm.ollama.model == "qwen3.5:4b"
-    assert installer.model_candidates(32)[0] == "qwen3.5:9b" and installer.model_candidates(8)[0] == "qwen3.5:4b"
 
 
 def test_uninstall_plan_keeps_data(tmp_path):
@@ -397,8 +352,25 @@ def test_default_brain_chain_is_cloud_first():
 
     s = load_settings()
     names = [p.name for p in build_providers(s)]
-    assert names[:3] == ["gemini", "groq", "ollama"] and names[-1] == "offline"
+    assert names == ["gemini", "groq", "offline"]
     assert "gemini" not in s.tts.fallback
+
+
+@pytest.mark.parametrize(("chain", "expected"), [
+    ('["ollama", "openai_compat", "offline"]', ["gemini", "groq", "offline"]),
+    ('["ollama", "groq", "openai_compat"]', ["groq", "offline"]),
+    ('["offline"]', ["offline"]),
+])
+def test_old_brain_configuration_still_loads(tmp_path, chain, expected):
+    from sexta.app import build_providers
+
+    f = tmp_path / "user.toml"
+    original = f'[llm]\nchain = {chain}\n\n[llm.ollama]\nmodel = "qwen3:8b"\n'
+    f.write_text(original, encoding="utf-8")
+
+    settings = load_settings(user_file=f)
+    assert [p.name for p in build_providers(settings)] == expected
+    assert f.read_text(encoding="utf-8") == original
 
 
 def test_write_env_key_only_allowed(tmp_path, monkeypatch):

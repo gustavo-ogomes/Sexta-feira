@@ -16,8 +16,7 @@ from . import __version__
 from .brain.agent import Agent
 from .brain.providers.base import LLMProvider
 from .brain.providers.offline import OfflineProvider
-from .brain.providers.ollama import OllamaProvider
-from .brain.providers.openai_compat import CloudProvider, OpenAICompatProvider
+from .brain.providers.openai_compat import CloudProvider
 from .config import Settings, overrides_path, save_overrides, secret
 from .core.events import EventBus
 from .core.logging_setup import setup_logging
@@ -61,15 +60,19 @@ class Options:
 
 
 def build_providers(settings: Settings) -> list[LLMProvider]:
-    table = {"ollama": lambda: OllamaProvider(settings.llm.ollama, settings.llm.timeout_seconds),
-             "openai_compat": lambda: OpenAICompatProvider(settings.llm.openai_compat, settings.llm.timeout_seconds),
-             "gemini": lambda: CloudProvider("gemini", settings.llm.gemini, settings.llm.timeout_seconds),
-             "groq": lambda: CloudProvider("groq", settings.llm.groq, settings.llm.timeout_seconds),
-             "offline": OfflineProvider}
-    out = [table[n]() for n in settings.llm.chain if n in table]
-    if not any(p.name == "offline" for p in out):
-        out.append(OfflineProvider())
-    return out
+    llm = settings.llm
+    factories = {
+        "gemini": lambda: CloudProvider("gemini", llm.gemini, llm.timeout_seconds),
+        "groq": lambda: CloudProvider("groq", llm.groq, llm.timeout_seconds),
+        "offline": OfflineProvider,
+    }
+    chain = [name for name in dict.fromkeys(llm.chain) if name in factories]
+    # Configurações antigas com somente provedores removidos passam a usar os provedores atuais.
+    if chain in ([], ["offline"]) and any(name not in factories for name in llm.chain):
+        chain = ["gemini", "groq", "offline"]
+    if "offline" not in chain:
+        chain.append("offline")
+    return [factories[name]() for name in chain]
 
 
 API_KEYS = ("GEMINI_API_KEY", "GROQ_API_KEY")       # únicas chaves que a interface pode gravar
@@ -163,7 +166,7 @@ class SextaApp:
             self._tasks.append(asyncio.create_task(self._prefetch()))
         if self.options.telemetry:
             self._tasks.append(asyncio.create_task(self._telemetry()))
-        self._tasks.append(asyncio.create_task(self._warm_brain()))
+        self._tasks.append(asyncio.create_task(self.agent.pick_provider()))
         if self.options.voice:
             self._tasks.append(asyncio.create_task(
                 self.speaker.prewarm(self.persona.common_phrases(datetime.datetime.now()))))
@@ -178,18 +181,6 @@ class SextaApp:
             await self.bus.publish("window.mode", {"mode": "quit"})
         else:
             await self.bus.publish("window.mode", {"mode": "show"})
-
-    async def _warm_brain(self) -> None:
-        """Escolhe o cérebro e, se for o Ollama, já carrega o modelo (sobe o servidor se estiver parado)."""
-        await self.agent.pick_provider()
-        if not isinstance(self.agent.active, (OllamaProvider, type(None))) and self.agent.active.name != "offline":
-            return                                      # cérebro na nuvem ativo: não carrega o Ollama à toa
-        for p in self.agent.providers:
-            if isinstance(p, OllamaProvider):
-                await p.warmup()
-                if self.agent.active is not p and await p.available():
-                    await self.agent.pick_provider()
-                break
 
     async def setup_voice(self) -> None:
         from .voice.input import VoiceInput

@@ -3,7 +3,7 @@
 `trust_env=True` faz o aiohttp respeitar o proxy do sistema (HTTPS_PROXY/NO_PROXY e, no Windows, o proxy
 configurado nas opções da Internet), o que é comum em redes corporativas e universitárias. Os certificados vêm
 do repositório do sistema (no Windows, o do próprio Windows), então antivírus com inspeção HTTPS também funcionam.
-Serviços locais (Ollama em 127.0.0.1) NÃO usam esta função: não devem passar por proxy.
+Chamadas a serviços locais usam uma sessão separada, sem proxy.
 """
 from __future__ import annotations
 

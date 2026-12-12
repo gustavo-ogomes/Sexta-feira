@@ -1,13 +1,13 @@
-"""Protocolo do Ollama/OpenAI-compatível contra servidores falsos locais, e fluxo de ativação do orquestrador."""
+"""Protocolo de Gemini e Groq contra servidores falsos locais, e fluxo de ativação do orquestrador."""
 import asyncio
-import json
+
+import pytest
 
 from aiohttp import web
 
 from sexta.app import Options, SextaApp
-from sexta.brain.providers.ollama import OllamaProvider
-from sexta.brain.providers.openai_compat import OpenAICompatProvider
-from sexta.config import OllamaCfg, OpenAICompatCfg
+from sexta.brain.providers.openai_compat import CloudProvider
+from sexta.config import CloudLLMCfg
 
 
 async def _serve(app: web.Application):
@@ -18,53 +18,8 @@ async def _serve(app: web.Application):
     return runner, site._server.sockets[0].getsockname()[1]
 
 
-async def test_ollama_streaming_and_tools():
-    seen = {}
-
-    async def tags(request):
-        return web.json_response({"models": [{"name": "qwen3:8b"}]})
-
-    async def chat(request):
-        body = await request.json()
-        seen["body"] = body
-        resp = web.StreamResponse()
-        await resp.prepare(request)
-        if body["messages"][-1]["role"] == "tool":
-            for piece in ["<think>x</think>", "Tocando ", "agora."]:
-                await resp.write((json.dumps({"message": {"content": piece}}) + "\n").encode())
-        else:
-            await resp.write((json.dumps({"message": {"content": "", "tool_calls": [
-                {"function": {"name": "play_music", "arguments": {"query": "Highway to Hell"}}}]}}) + "\n").encode())
-        await resp.write((json.dumps({"done": True}) + "\n").encode())
-        return resp
-
-    app = web.Application()
-    app.router.add_get("/api/tags", tags)
-    app.router.add_post("/api/chat", chat)
-    runner, port = await _serve(app)
-    try:
-        p = OllamaProvider(OllamaCfg(base_url=f"http://127.0.0.1:{port}", model="qwen3:8b"))
-        assert await p.available()
-        r = await p.chat([{"role": "user", "content": "toque"}], [{"type": "function", "function": {"name": "x"}}])
-        assert r.tool_calls[0].name == "play_music" and r.tool_calls[0].arguments["query"] == "Highway to Hell"
-        assert seen["body"]["think"] is False and seen["body"]["tools"]
-        msgs = [{"role": "user", "content": "toque"},
-                {"role": "assistant", "content": "", "tool_calls": [{"id": "c1", "type": "function", "function": {
-                    "name": "play_music", "arguments": {"query": "x"}}}]},
-                {"role": "tool", "tool_call_id": "c1", "name": "play_music", "content": "{}"}]
-        deltas = []
-
-        async def on_delta(t):
-            deltas.append(t)
-
-        r = await p.chat(msgs, [], on_delta=on_delta)
-        assert r.text == "Tocando agora." and not r.tool_calls
-        assert seen["body"]["messages"][2]["tool_name"] == "play_music"
-    finally:
-        await runner.cleanup()
-
-
-async def test_openai_compat(monkeypatch):
+@pytest.mark.parametrize(("provider", "env_key"), [("gemini", "GEMINI_API_KEY"), ("groq", "GROQ_API_KEY")])
+async def test_cloud_tool_protocol(monkeypatch, provider, env_key):
     seen = {}
 
     async def completions(request):
@@ -76,15 +31,18 @@ async def test_openai_compat(monkeypatch):
     app = web.Application()
     app.router.add_post("/v1/chat/completions", completions)
     runner, port = await _serve(app)
-    monkeypatch.setenv("OPENAI_COMPAT_API_KEY", "test-key")
+    monkeypatch.setenv(env_key, "test-key")
     try:
-        p = OpenAICompatProvider(OpenAICompatCfg(base_url=f"http://127.0.0.1:{port}/v1", model="m"))
+        p = CloudProvider(provider, CloudLLMCfg(base_url=f"http://127.0.0.1:{port}/v1", models=["m"]))
         assert await p.available()
         msgs = [{"role": "assistant", "content": "", "tool_calls": [{"id": "a", "type": "function",
-                                                                     "function": {"name": "x", "arguments": {"k": 1}}}]}]
+                                                                     "function": {"name": "x", "arguments": {"k": 1}}}]},
+                {"role": "tool", "name": "x", "tool_call_id": "a", "content": "{}"}]
         r = await p.chat(msgs, [{"type": "function", "function": {"name": "get_news"}}])
         assert r.tool_calls[0].arguments == {"categories": ["ia"]}
+        assert r.provider == provider and r.tool_calls[0].id == "t1"
         assert seen["auth"] == "Bearer test-key"
+        assert seen["body"]["messages"][1]["tool_call_id"] == "a"
         assert isinstance(seen["body"]["messages"][0]["tool_calls"][0]["function"]["arguments"], str)
     finally:
         await runner.cleanup()
@@ -210,24 +168,46 @@ async def test_news_briefing_focuses_each_item_in_order(settings):
         await app.shutdown()
 
 
-async def test_ollama_structured_output_schema_is_sent():
-    from sexta.brain.learner import SKILL_SCHEMA
-    seen = {}
+@pytest.mark.parametrize("groq_available", [True, False])
+async def test_conversation_uses_groq_then_offline(settings, bus, memory, monkeypatch, groq_available):
+    from sexta.app import build_providers
+    from sexta.brain.agent import Agent
+    from sexta.security.permissions import PermissionManager
+    from sexta.tools.base import Turn
+    from sexta.tools.registry import ToolRegistry
 
-    async def chat(request):
-        seen["body"] = await request.json()
-        resp = web.StreamResponse()
-        await resp.prepare(request)
-        await resp.write((json.dumps({"message": {"content": '{"nome": "x"}'}}) + "\n").encode())
-        await resp.write((json.dumps({"done": True}) + "\n").encode())
-        return resp
+    requests = []
+
+    async def completions(request):
+        body = await request.json()
+        requests.append(body["model"])
+        if body["model"] == "gemini-test":
+            return web.json_response({"error": {"message": "model not found"}}, status=404)
+        return web.json_response({"choices": [{"message": {"content": "Resposta do Groq."}}]})
 
     app = web.Application()
-    app.router.add_post("/api/chat", chat)
+    app.router.add_post("/v1/chat/completions", completions)
     runner, port = await _serve(app)
+    model_url = f"http://127.0.0.1:{port}/v1"
+    settings.llm.gemini = CloudLLMCfg(base_url=model_url, models=["gemini-test"])
+    settings.llm.groq = CloudLLMCfg(base_url=model_url, models=["groq-test"])
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini")
+    if groq_available:
+        monkeypatch.setenv("GROQ_API_KEY", "test-groq")
+    else:
+        monkeypatch.delenv("GROQ_API_KEY", raising=False)
+
+    registry = ToolRegistry(PermissionManager(bus, settings.security.confirm_timeout_seconds))
+    agent = Agent(settings, bus, memory, registry, build_providers(settings), {})
     try:
-        p = OllamaProvider(OllamaCfg(base_url=f"http://127.0.0.1:{port}", model="qwen3:8b"))
-        r = await p.chat([{"role": "user", "content": "x"}], [], json_schema=SKILL_SCHEMA)
-        assert seen["body"]["format"]["required"][0] == "nome" and r.text == '{"nome": "x"}'
+        response = await agent.respond(Turn("Escreva uma explicação detalhada."), memory.new_conversation())
+        if groq_available:
+            assert response == "Resposta do Groq."
+            assert agent.active.name == "groq"
+            assert requests == ["gemini-test", "groq-test"]
+        else:
+            assert "modo limitado" in response
+            assert agent.active.name == "offline"
+            assert requests == ["gemini-test"]
     finally:
         await runner.cleanup()

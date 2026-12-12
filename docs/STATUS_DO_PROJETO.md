@@ -11,7 +11,7 @@
 ## Funcionalidades implementadas
 Interface cinematográfica (núcleo animado com 9 estados, boot, chat, telemetria, notícias em cartões, confirmação,
 memória/auditoria, modo compacto) · orquestrador com ativação em 2 fases e interrupção · agente com tool calling e
-fallback de provedores (Ollama → OpenAI-compat → offline) · memória SQLite/FTS5 · permissões por risco · 39 ferramentas
+fallback de provedores (Gemini → Groq → modo offline por regras) · memória SQLite/FTS5 · permissões por risco · 39 ferramentas
 (sistema, apps, arquivos incl. leitura de PDF/DOCX/ODT, web, notícias, Spotify, memória, UI, lembretes/temporizadores,
 previsão do tempo Open-Meteo, controle de janelas, resumo do dia, captura de tela) · voz (Vosk/openWakeWord/faster-whisper/VAD) · TTS (WinRT padrão → SAPI → nulo; Piper/Kokoro;
 ElevenLabs desligado; efeitos; fala frase a frase com fallback em tempo de execução) · casca desktop (pywebview, bandeja,
@@ -60,16 +60,16 @@ Voz neural online gratuita (Edge: Francisca/Antônio) com timbre "IA acolhedora"
 **Sessão 05 (cont.):** fala sem atrasos — trechos sintetizados em paralelo (até 4 requisições), silêncio do motor cortado, pausas menores, cache de frases curtas e pré-carregamento das saudações; só vozes pt-BR puras (as "Multilingual" liam trechos com fonética de espanhol): padrão Francisca, ritmo 1,06; logo próprio (barra de tarefas com ID de aplicativo próprio, bandeja, atalhos e aba); `ATUALIZAR.bat` (atualização rápida sem perguntas, preserva memória, configurações, atalhos e modelo); 130 testes.
 
 ## Cérebro na nuvem (sessão 05, cont.)
-- Cadeia: Gemini (grátis) → Groq (grátis, reserva) → Ollama → API compatível → offline. Chave em ⚙ Sistema ou no `.env`.
+- Cadeia: Gemini → Groq (reserva) → modo offline por regras. Chaves em ⚙ Sistema ou no `.env`.
 
 ## Próximas tarefas
 1. **Próxima tarefa exata:** no Windows, duplo clique em `INSTALAR.bat` → dizer "Sexta-feira, hora de trabalhar" →
    ouvir a voz nova (Sistema → Voz/Timbre → testar) → `python scripts\doctor.py` na pasta instalada → corrigir
    cada falha apontada → `python scripts\news_live_test.py` (notícias reais + capturas em `medias/`) →
    `python -m sexta` e percorrer o checklist de `HANDOFF_CODEX.md` §10.
-2. No Windows: abrir `data/cerebro` no Obsidian; com Ollama ativo, "estude sobre organização de estudos" e conferir habilidade, anúncio e mapa (ver `docs/CEREBRO.md`).
+2. No Windows: abrir `data/cerebro` no Obsidian; com Gemini ou Groq configurado, "estude sobre organização de estudos" e conferir habilidade, anúncio e mapa (ver `docs/CEREBRO.md`).
 3. Decisão do usuário: nome definitivo; depois, treinar voz própria.
-4. Validar barge-in com fone e a fala antecipada com Ollama real; PyInstaller.
+4. Validar barge-in com fone e a fala antecipada com Gemini ou Groq; PyInstaller.
 
 ## Último commit
 Ver `git log -1` (atualizado a cada checkpoint).

@@ -2,7 +2,7 @@
 setlocal EnableExtensions EnableDelayedExpansion
 REM ============================================================================
 REM  Instalador da SEXTA-FEIRA - duplo clique para instalar ou atualizar.
-REM  Sem administrador. Instala em %LOCALAPPDATA%\Programs\SEXTA-FEIRA.
+REM  Sem administrador. Usa o pacote local e a pasta D:\Sexta-Feira quando disponiveis.
 REM ============================================================================
 cd /d "%~dp0"
 title Instalador SEXTA-FEIRA

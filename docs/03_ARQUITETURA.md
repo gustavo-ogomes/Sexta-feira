@@ -15,7 +15,7 @@ um WebSocket em `127.0.0.1` protegido por token aleatório gerado a cada execuç
 │                                                                  │           │           │
 │ voice/  microfone ─► wake word ─► VAD ─► STT ────────────────────┤      Persona          │
 │ tts/    Speaker ◄─ normalizador pt-BR ◄─ provedor (Kokoro/WinRT/SAPI) ◄─ efeitos         │
-│ brain/  Agent ─► LLMProvider (Ollama │ OpenAI-compat │ offline)                          │
+│ brain/  Agent ─► LLMProvider (Gemini │ Groq │ offline)                                  │
 │         ├─► habilidades relevantes (SkillStore) entram no prompt                          │
 │         └─► ToolRegistry ─► PermissionManager ─► tools/* ─► auditoria                     │
 │ brain/  Vault (índice FTS5 + grafo) · SkillStore (notas) · Learner (estudo noturno)       │
@@ -34,7 +34,7 @@ sexta/
   config.py              modelos pydantic + TOML (default/user/ui_overrides) + .env
   core/                  events.py (pub/sub) · state.py (estados) · orchestrator.py (ativação, turnos, briefing,
                          anúncio de habilidades, interrupção) · persona.py (falas) · logging_setup.py
-  brain/                 agent.py (laço de tool calling) · prompts.py · providers/ (ollama, openai_compat,
+  brain/                 agent.py (laço de tool calling) · prompts.py · providers/ (openai_compat para Gemini/Groq,
                          offline, scripted) · vault.py (índice/grafo do Obsidian) · skills.py (habilidades) ·
                          learner.py (estudo autônomo)
   tools/                 base.py · registry.py · system.py · apps.py · files.py · web.py · productivity.py ·
@@ -123,7 +123,7 @@ e nega confirmações pendentes.
 ```
 Learner (a cada 5 min) ── janela noturna + PC ocioso + IA real? ──► tópicos (lacunas → interesses → aprofundar)
    └─► web.search ─► fetch_text (≤3 páginas, conteúdo marcado como não confiável)
-       └─► LLM sem ferramentas, saída JSON (schema no Ollama) ─► SkillStore.validate (injeção, ≥2 passos,
+       └─► LLM sem ferramentas, saída JSON pedida ao provedor ─► SkillStore.validate (injeção, ≥2 passos,
            só ferramentas read/low/medium, links removidos) ─► nota em data/cerebro/Habilidades ─► Mapa Neural.md
            └─► kv "learning_unannounced" ─► na próxima ativação: fala + ui.layout{brain, highlight}
 Agent (cada pedido) ─► SkillStore.relevant (BM25 + sobreposição de termos) ─► bloco no prompt
